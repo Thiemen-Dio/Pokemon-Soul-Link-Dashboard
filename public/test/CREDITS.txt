@@ -7,3 +7,4 @@ Test tab assets (Pokémon is © Nintendo / Creatures / GAME FREAK; used for a pr
   https://www.spriters-resource.com/ds_dsi/pokemondiamondpearl/asset/6974/ (source: docs/sprite-sources/gen4_pc.png),
   dark and white outline added, sized to match the other two icons
 - icons/pokedex.svg: an original pixel drawing of an opened flip Pokédex, made for this dashboard
+  (drawn by docs/sprite-sources/draw-dex.mjs: shading, black + white rim to match the other icons)
