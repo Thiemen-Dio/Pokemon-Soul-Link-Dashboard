@@ -8,6 +8,7 @@ import PokedexProject from './pokedex/PokemonTab.jsx'
 import { TestRunPage } from './run/MyRuns.jsx'
 import AchievementsProject from './achievements/AchievementsProject.jsx'
 import HallOfFame from './hall/HallOfFame.jsx'
+import RandomizerProject from './randomizer/RandomizerProject.jsx'
 import { chartForGeneration, getTypeData } from '../../api/pokeapi.js'
 import { getEvolutionFamilies, getTypeRoster } from '../../api/pokeapiGraphql.js'
 import { getEncounters, getRuns, saveEncounter } from '../../api/soullink.js'
@@ -22,6 +23,7 @@ const PROJECTS = [
   { id: 'run', label: 'Run page' },
   { id: 'achievements', label: 'Achievements' },
   { id: 'hall', label: 'Hall of Fame' },
+  { id: 'randomizer', label: 'Randomizer' },
   { id: 'ideas', label: 'Ideas' },
 ]
 
@@ -44,6 +46,7 @@ export default function Test() {
       {project === 'run' && <TestRunPage />}
       {project === 'achievements' && <AchievementsProject />}
       {project === 'hall' && <HallOfFame />}
+      {project === 'randomizer' && <RandomizerProject />}
       {project === 'ideas' && <Ideas />}
     </>
   )
