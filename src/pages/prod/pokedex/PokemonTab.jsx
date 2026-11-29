@@ -1,3 +1,4 @@
+// Pokédex Pokémon tab: chip pickers with multi-pick and a primary type.
 import { useEffect, useMemo, useState } from 'react'
 import {
   formatDexNumber,
@@ -10,13 +11,25 @@ import {
 } from '../../../api/pokeapi.js'
 import { getRegionalForms } from '../../../api/pokeapiGraphql.js'
 import { STARTERS } from '../../../components/starters.js'
-import { GenerationPicker, PickerRow, TypePicker } from '../../../components/Pickers.jsx'
-import PokemonDetail from '../../../components/PokemonDetail.jsx'
 import TypeLink from '../../../components/TypeLink.jsx'
+import PokemonDetail from './PokemonDetail.jsx'
+import { GenerationChips, TypeChips, typeFilterMatches } from './Pickers.jsx'
+import './pokedex.css'
+
+/** Grid entries for the chosen generations ([] = all), in generation order. */
+async function loadGrid(gens) {
+  const forms = await getRegionalForms().catch(() => [])
+  if (gens.length === 0) return gridForGeneration('all', await getGeneration('all'), forms)
+  const lists = await Promise.all([...gens].sort((a, b) => a - b).map(async (g) =>
+    gridForGeneration(g, await getGeneration(g), forms, STARTERS[g][2] + 2)))
+  return lists.flat()
+}
 
 export default function PokemonTab() {
-  const [gen, setGen] = useState(1)
-  const [type, setType] = useState('')
+  const [gens, setGens] = useState([1])
+  const [typeFilter, setTypeFilter] = useState({ types: [], primary: null })
+  const [multiGen, setMultiGen] = useState(false)
+  const [multiType, setMultiType] = useState(false)
   const [species, setSpecies] = useState([])
   const [typeMap, setTypeMap] = useState(null)
   const [status, setStatus] = useState('loading')
@@ -26,51 +39,41 @@ export default function PokemonTab() {
   useEffect(() => {
     let cancelled = false
     setStatus('loading')
-    // Regional forms are optional: if they fail to load, still show the normal Pokémon.
-    // A form is listed under the generation where it's caught (Alolan Dugtrio: Gen VII),
-    // right after that region's starter lines (the water starter's final evolution).
-    const lastStarterLine = gen === 'all' ? null : STARTERS[gen][2] + 2
-    Promise.all([getGeneration(gen), getRegionalForms().catch(() => [])])
-      .then(([list, forms]) => {
-        if (cancelled) return
-        setSpecies(gridForGeneration(gen, list, forms, lastStarterLine))
-        setStatus('ready')
-      })
+    loadGrid(gens)
+      .then((list) => { if (!cancelled) { setSpecies(list); setStatus('ready') } })
       .catch(() => !cancelled && setStatus('error'))
-    return () => {
-      cancelled = true
-    }
-  }, [gen])
+    return () => { cancelled = true }
+  }, [gens])
 
   useEffect(() => {
-    getTypeMap()
-      .then(setTypeMap)
-      .catch(() => setTypeMap({}))
+    getTypeMap().then(setTypeMap).catch(() => setTypeMap({}))
   }, [])
 
-  const visible = useMemo(
-    () =>
-      species.filter(
-        (s) => matchesQuery(s, query) && (!type || typeMap?.[s.id]?.includes(type)),
-      ),
-    [species, query, type, typeMap],
-  )
+  // Switching multi-pick off keeps only the first choice.
+  const setMultiGenAndTrim = (on) => { setMultiGen(on); if (!on) setGens((g) => g.slice(0, 1)) }
+  const setMultiTypeAndTrim = (on) => {
+    setMultiType(on)
+    if (!on) setTypeFilter(({ types, primary }) => {
+      const keep = types.includes(primary) ? [primary] : types.slice(0, 1)
+      return { types: keep, primary: keep.includes(primary) ? primary : null }
+    })
+  }
 
-  const typesLoading = type && !typeMap
+  const filtering = typeFilter.types.length > 0
+  const visible = useMemo(
+    () => species.filter((s) => matchesQuery(s, query) && (!filtering || typeFilterMatches(typeMap?.[s.id], typeFilter))),
+    [species, query, typeFilter, filtering, typeMap],
+  )
+  const typesLoading = filtering && !typeMap
 
   return (
     <>
-      <PickerRow>
-        <GenerationPicker value={gen} onChange={setGen} />
-        <TypePicker value={type} onChange={setType} />
-      </PickerRow>
+      <div className="dex-filters">
+        <GenerationChips value={gens} onChange={setGens} multi={multiGen} onMulti={setMultiGenAndTrim} />
+        <TypeChips value={typeFilter} onChange={setTypeFilter} multi={multiType} onMulti={setMultiTypeAndTrim} />
+      </div>
       <div className="toolbar">
-        <input
-          type="search"
-          placeholder="Search name or #"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <input type="search" placeholder="Search name or #" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
       {(status === 'loading' || typesLoading) && <p className="status">Loading…</p>}
@@ -91,10 +94,7 @@ export default function PokemonTab() {
                 {formatDexNumber(s.dex)}
                 {s.id !== s.dex && <span className="region-tag">{regionOf(s.name)?.adjective}</span>}
               </span>
-              {/* This button stretches over the whole card; the type links sit on top of it. */}
-              <button className="dex-name card-button" onClick={() => setSelectedId(s.id)}>
-                {s.label}
-              </button>
+              <button className="dex-name card-button" onClick={() => setSelectedId(s.id)}>{s.label}</button>
               <span className="types">
                 {(typeMap?.[s.id] ?? []).map((t) => <TypeLink key={t} type={t} small />)}
               </span>
@@ -103,9 +103,7 @@ export default function PokemonTab() {
         </ul>
       )}
 
-      {selectedId && (
-        <PokemonDetail id={selectedId} onSelect={setSelectedId} onClose={() => setSelectedId(null)} />
-      )}
+      {selectedId && <PokemonDetail id={selectedId} onSelect={setSelectedId} onClose={() => setSelectedId(null)} />}
     </>
   )
 }

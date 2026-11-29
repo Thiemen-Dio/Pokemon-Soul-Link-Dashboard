@@ -17,7 +17,7 @@ import {
   teamClash,
   typeConflicts,
 } from '../../../soullink/rules.js'
-import { logEncounters } from './data.js'
+import { logEncounters, nickname as shownNickname } from './data.js'
 
 const OTHER = 'Other…'
 
@@ -92,12 +92,17 @@ const ENCOUNTER_FILTERS = {
  * compact: rows fold to one line, only the next area (or the one clicked) is open,
  * with renderNext(row, save) shown under it. Used by the dashboard run page.
  */
-export function Run({ run, encounters, setEncounters, roster, families, onError, onRunChange, compact, renderNext, logAreas, layout, log }) {
-  const gen = run.generation
+export function Run({ run, encounters, setEncounters, roster, families, onError, onRunChange, compact, renderNext, logAreas, layout, log, settings, me, onRefresh }) {
+  // Typing follows the run's Pokémon generation; which Pokémon exist follows the game.
+  const gen = settings?.monGen ?? run.generation
   const names = { p1: run.player1_name, p2: run.player2_name }
+  // You fill in your own catches; the partner's are read-only unless you switch this on.
+  const [editBoth, setEditBoth] = useState(false)
+  const partner = me && PLAYERS.find((p) => p !== me)
+  const canEdit = (p) => !me || editBoth || p === me
 
   // Only Pokémon that existed in this game's generation (no Fairy types in Gen 3/5, etc.).
-  const options = useMemo(() => (roster ?? []).filter((e) => e.generation <= gen), [roster, gen])
+  const options = useMemo(() => (roster ?? []).filter((e) => e.generation <= run.generation), [roster, run.generation])
   const rosterById = useMemo(() => Object.fromEntries((roster ?? []).map((e) => [e.id, e])), [roster])
   const conflicts = useMemo(() => typeConflicts(encounters, rosterById, gen), [encounters, rosterById, gen])
   const rows = useMemo(() => areaRows(run.base_game, encounters, logAreas), [run.base_game, encounters, logAreas])
@@ -175,6 +180,8 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
       clash={conflicts[row.id]}
       onSave={save}
       onRemove={remove}
+      settings={settings}
+      canEdit={canEdit}
     />
   )
 
@@ -231,6 +238,13 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
       )}
 
       <h4 className="section-title">Encounters{lean && <span className="status small-print"> · {upTo - (nextAt < 0 ? 0 : 1)} of {rows.length} done</span>}</h4>
+      {partner && (
+        <div className="toolbar own-catches">
+          <span className="status small-print">You fill in {names[me]}’s catches. {names[partner]}’s appear when they save theirs.</span>
+          {onRefresh && <button type="button" className="chip-button" onClick={onRefresh}>↻ Refresh {names[partner]}’s catches</button>}
+          <label className="small-print"><input type="checkbox" checked={editBoth} onChange={(e) => setEditBoth(e.target.checked)} /> Also fill in {names[partner]}’s</label>
+        </div>
+      )}
       {!lean && <div className="tabs encounter-filter" role="group" aria-label="Show encounters">
         {Object.entries(ENCOUNTER_FILTERS).map(([id, f]) => (
           <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
@@ -260,7 +274,7 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
             {PLAYERS.map((p) => (
               <span key={p} className="folded-mon">
                 {row[`${p}_pokemon_id`] && <img src={spriteUrl(row[`${p}_pokemon_id`])} alt="" width="32" height="32" loading="lazy" />}
-                {row[`${p}_nickname`] || rosterById[row[`${p}_pokemon_id`]]?.label || '—'}
+                {shownNickname(row, p, settings) || rosterById[row[`${p}_pokemon_id`]]?.label || '—'}
               </span>
             ))}
             <span className="status small-print">{STATUSES.find((s) => s.id === row.status)?.label}</span>
@@ -303,7 +317,7 @@ function MonSummary({ id, nickname, owner, entry, gen }) {
 }
 
 /** One area = one linked pair: both players' catches and their shared status. */
-function AreaRow({ row, names, gen, options, possible, rosterById, families, encounters, clash, onSave, onRemove }) {
+function AreaRow({ row, names, gen, options, possible, rosterById, families, encounters, clash, onSave, onRemove, settings, canEdit = () => true }) {
   const status = STATUSES.find((s) => s.id === row.status)
   const [dying, setDying] = useState(false)
   return (
@@ -338,6 +352,9 @@ function AreaRow({ row, names, gen, options, possible, rosterById, families, enc
           families={families}
           encounters={encounters}
           onSave={onSave}
+          settings={settings}
+          editable={canEdit(p)}
+          nameHere={p === (canEdit('p1') ? 'p1' : 'p2')}
         />
       ))}
       <select
@@ -361,10 +378,13 @@ function AreaRow({ row, names, gen, options, possible, rosterById, families, enc
 }
 
 /** One player's catch in an area: a Pokémon (typed, with suggestions) and a nickname. */
-function Slot({ player, names, row, gen, options, possible = [], rosterById, families, encounters, onSave }) {
+function Slot({ player, names, row, gen, options, possible = [], rosterById, families, encounters, onSave, settings, editable = true, nameHere = true }) {
   const name = names[player]
   const idKey = `${player}_pokemon_id`
-  const nickKey = `${player}_nickname`
+  // One name per pair: it lives in p1_nickname and is typed in one slot only (nameHere).
+  const shared = settings?.sharedNames
+  const nickKey = shared ? 'p1_nickname' : `${player}_nickname`
+  const nickField = !shared || nameHere
   const id = row[idKey]
   const entry = rosterById[id]
   const savedLabel = entry?.label ?? ''
@@ -410,6 +430,20 @@ function Slot({ player, names, row, gen, options, possible = [], rosterById, fam
   const dupes = id ? findDupes(encounters, id, rosterById, families, { area: row.area, player }) : []
   const types = entry ? rosterTypesInGeneration(entry, gen) : []
 
+  // The partner's catch, when you only fill in your own: shown, not editable.
+  if (!editable) return (
+    <div className="slot read-only">
+      <div className="slot-mon">
+        {id ? <img src={spriteUrl(id)} alt="" width="48" height="48" loading="lazy" /> : <span className="slot-empty" />}
+        <div className="slot-fields">
+          <strong>{entry?.label ?? `Waiting for ${name}`}</strong>
+          {!shared && row[nickKey] && <span className="status small-print">“{row[nickKey]}”</span>}
+        </div>
+      </div>
+      {entry && <span className="types">{types.map((t) => <TypeLink key={t} type={t} small />)}</span>}
+    </div>
+  )
+
   return (
     <div className="slot">
       <div className="slot-mon">
@@ -433,9 +467,9 @@ function Slot({ player, names, row, gen, options, possible = [], rosterById, fam
               commitPokemon(text)
             }}
           />
-          <input
-            aria-label={`${name}’s nickname on ${row.area}`}
-            placeholder="Nickname"
+          {nickField && <input
+            aria-label={shared ? `Pair name on ${row.area}` : `${name}’s nickname on ${row.area}`}
+            placeholder={shared ? 'Pair name (both)' : 'Nickname'}
             value={nickname}
             onFocus={() => (editing.current = true)}
             onChange={(e) => setNickname(e.target.value)}
@@ -443,7 +477,7 @@ function Slot({ player, names, row, gen, options, possible = [], rosterById, fam
               editing.current = false
               if (nickname !== (row[nickKey] ?? '')) onSave(row, { [nickKey]: nickname })
             }}
-          />
+          />}
         </div>
       </div>
       {entry && (

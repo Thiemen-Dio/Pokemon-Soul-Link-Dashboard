@@ -148,7 +148,7 @@
 /* Run Pokédex */
 .run-dex { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px; }
 .run-dex li { border-radius: 8px; }
-.run-dex li:not(.got) img { filter: brightness(0); opacity: 0.18; }
+.run-dex li:not(.got):not(.line) img { filter: brightness(0); opacity: 0.18; }
 .run-dex li.got { background: var(--field); }
 
 /* Evolution watch */
@@ -497,3 +497,126 @@ button.move-block.empty:hover:not(:disabled) { border-color: var(--accent); colo
 .chip-mini:hover { background: var(--accent); color: #fff; }
 .skip-route { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 .skip-route.clash { justify-content: space-between; padding: 0.4rem 0.6rem; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+/* ---- Run page: settings, own catches, shared names ---- */
+.category-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+
+/* Timeline, minimised: one strip of tiny dots under the run name. */
+.mini-timeline { display: flex; align-items: center; gap: 0.6rem; margin: 0.4rem 0 0.8rem; }
+.mini-timeline .timeline { flex: 1; margin: 0; gap: 2px; flex-wrap: nowrap; overflow: hidden; }
+.mini-timeline .dot { flex: 1 1 0; max-width: 0.6rem; min-width: 3px; height: 0.45rem; border-radius: 3px; border-width: 1px; }
+.mini-timeline .status { white-space: nowrap; }
+
+/* Run Pokédex (in the PC box): caught = solid ring, rest of a caught line = dashed outline. */
+.run-dex-all section { margin-bottom: 0.6rem; }
+.run-dex li.got { box-shadow: inset 0 0 0 2px #2f9e44; }
+.run-dex li.line img { filter: none; opacity: 1; }
+.run-dex li.line { outline: 2px dashed color-mix(in srgb, #2f9e44 65%, transparent); outline-offset: -3px; }
+
+/* Evolution watch notes */
+.evo-next > span { flex-wrap: wrap; }
+.evo-note { flex-basis: 100%; padding-left: 2.6rem; font-size: 0.74rem; font-weight: 600; }
+.evo-note.ready { color: #2f9e44; }
+.evo-note.later { color: var(--muted); }
+.evo-note.late { color: var(--accent); }
+
+/* Move picker: the item picker's look, but one move block per line and scrolling inside the card. */
+.move-meta { display: inline-flex; align-items: center; gap: 0.3rem; }
+.cat-icon { flex-shrink: 0; vertical-align: middle; }
+.tab-count { margin-left: 0.3rem; font-size: 0.7rem; color: var(--muted); }
+.move-search { width: 100%; height: 2rem; padding: 0 0.6rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+.move-picker { list-style: none; margin: 0; padding: 0.4rem; display: grid; gap: 0.3rem; max-height: 18rem; overflow-y: auto; border-radius: 12px; background: var(--track); }
+.move-picker .move-block { width: 100%; min-height: 2.8rem; padding-right: 0.7rem; cursor: pointer; grid-template-columns: auto 1fr; column-gap: 0.6rem; }
+.move-picker .move-block strong, .move-picker .move-block .move-meta { grid-column: 2; }
+.move-picker .move-block:hover:not(:disabled) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.move-picker .move-block:disabled { opacity: 0.4; cursor: default; }
+.move-lv { grid-row: 1 / span 2; align-self: center; min-width: 2.6rem; font-size: 0.75rem; font-weight: 700; color: var(--muted); }
+
+/* Filled move slot: click for its info; shuffle = swap (opens the picker), × = forget. */
+.move-block.filled { padding-right: 3.4rem; }
+.move-main { display: grid; gap: 0.1rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.move-actions { position: absolute; top: 0.3rem; right: 0.3rem; display: flex; gap: 0.15rem; }
+.move-actions .move-forget { position: static; }
+.move-swap { display: grid; place-items: center; width: 1.3rem; height: 1.3rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+.move-swap:hover { background: var(--track); color: var(--accent); }
+.move-block.active { outline: 2px solid var(--type-color); outline-offset: 1px; box-shadow: 0 4px 14px -6px var(--type-color); }
+.move-block.swapping { outline: 2px dashed var(--accent); outline-offset: -2px; }
+.move-info { display: grid; gap: 0.2rem; margin-top: 0.5rem; padding: 0.55rem 0.75rem; border-radius: 10px; border-left: 5px solid var(--type-color); background: color-mix(in srgb, var(--type-color) 10%, var(--field)); }
+.move-info strong { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+/* Achievements: big button (My runs, home) and the trophy at the top of a run page. */
+.ach-door { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; margin: 1.5rem 0; padding: 1.2rem 1.4rem; border: 1px solid var(--border); border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, #d3a20f 14%, var(--surface)), var(--surface)); color: var(--text); text-decoration: none; transition: border-color 0.15s, transform 0.15s; }
+.ach-door:hover, .ach-door:focus-visible { border-color: #d3a20f; transform: translateY(-2px); outline: none; }
+.ach-door > span:nth-child(2) { display: grid; gap: 0.15rem; }
+.ach-door strong { font-size: 1.2rem; }
+.ach-door-icon { font-size: 2rem; }
+.run-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
+.run-top .back-run { margin-bottom: 0; }
+.ach-icon-link { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); font-size: 1.3rem; text-decoration: none; transition: border-color 0.15s, transform 0.15s; }
+.ach-icon-link:hover, .ach-icon-link:focus-visible { border-color: #d3a20f; transform: translateY(-2px); outline: none; }
+
+/* PC box: "my box", in-game PC style. */
+.my-box {
+  .pc { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1rem; align-items: start; margin-top: 0.9rem; }
+  @media (max-width: 760px) { .pc { grid-template-columns: 1fr; } }
+
+  .pc-panel {
+    display: grid; justify-items: center; gap: 0.3rem; min-height: 21rem; padding: 1rem 0.9rem; border-radius: 18px; text-align: center;
+    background: linear-gradient(170deg, #34425e, #1c2335); color: #fff; box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.08);
+  }
+  .pc-hint { margin: auto 0; color: rgb(255 255 255 / 0.6); font-size: 0.85rem; }
+  .panel-sprite { width: 128px; height: 128px; image-rendering: pixelated; margin: -0.4rem 0 -0.6rem; }
+  .panel-sprite.small { width: 64px; height: 64px; margin: 0; }
+  .pc-name { font-size: 1.2rem; letter-spacing: 0.02em; }
+  .pc-species, .pc-meta { color: rgb(255 255 255 / 0.65); font-size: 0.8rem; }
+  .pc-link { display: grid; justify-items: center; gap: 0.35rem; width: 100%; margin-top: 0.5rem; padding-top: 0.6rem; border-top: 2px dashed rgb(255 255 255 / 0.2); }
+  .pc-link-label { color: #ffd43b; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+  .pc-partner { display: flex; align-items: center; gap: 0.4rem; text-align: left; }
+  .pc-partner > div { display: grid; gap: 0.2rem; }
+  .pc-link .chip-button { margin-top: 0.3rem; }
+
+  /* Real Gen 3-5 wallpaper (random per box), pixels kept sharp. */
+  .pc-box-game {
+    padding: 0.7rem 0.8rem 0.9rem; border: 4px solid #3f8a6b; border-radius: 18px;
+    background: #8fd3b0 center / cover no-repeat; image-rendering: pixelated;
+    box-shadow: inset 0 -6px 0 rgb(0 0 0 / 0.08);
+  }
+  .pc-box-game.v-party { border-color: #c92a2a; }
+  .pc-box-game.v-grave { border-color: #3b3550; box-shadow: inset 0 0 0 999px rgb(10 8 25 / 0.35); }
+  .v-party .pc-head button { background: #c92a2a; }
+  .v-grave .pc-head button { background: #3b3550; }
+  .v-grave .pc-slot .box-icon { filter: grayscale(1) brightness(1.1); opacity: 0.85; }
+  .pc-top { display: flex; align-items: center; justify-content: center; gap: 0.4rem; margin: 0 auto 0.7rem; }
+  .pc-view { display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.25)); transition: transform 0.12s, filter 0.12s; }
+  .pc-view img { width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated; }
+  .pc-view:hover { transform: translateY(-2px); }
+  .pc-view[aria-pressed='true'] { transform: scale(1.15); filter: drop-shadow(0 0 4px #ffd43b) drop-shadow(0 0 2px #ffd43b) drop-shadow(0 2px 0 rgb(0 0 0 / 0.25)); }
+  .pc-view[aria-pressed='true']:hover { transform: scale(1.15) translateY(-2px); }
+  .pc-view:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 6px; }
+  .pc-head { display: flex; align-items: center; justify-content: center; gap: 0.6rem; width: min(100%, 20rem); margin: 0; padding: 0.3rem 0.5rem; border-radius: 999px; background: rgb(255 255 255 / 0.88); box-shadow: 0 2px 0 rgb(0 0 0 / 0.12); }
+  .pc-head strong { flex: 1; text-align: center; text-transform: uppercase; letter-spacing: 0.12em; color: #1c2335; }
+  .pc-count { color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+  .pc-head button { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border: 0; border-radius: 50%; background: #3f8a6b; color: #fff; font-size: 0.7rem; cursor: pointer; }
+  .pc-head button:hover { filter: brightness(1.15); }
+  .pc-head button:disabled { opacity: 0.35; cursor: default; filter: none; }
+
+  /* Fixed size for every box (Party, Box n, Graveyard): 6×5 slots, Party 3×2 bigger ones. */
+  .pc-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(5, 1fr); gap: 0.25rem; height: 40rem; margin: 0; padding: 0; list-style: none; }
+  .pc-grid.party { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, 1fr); gap: 0.6rem; }
+  .pc-grid.party .box-icon { width: 120px; height: 90px; }
+  .pc-slot { position: relative; min-height: 0; }
+  .pc-slot button { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; }
+  .pc-slot button:hover, .pc-slot button:focus-visible { outline: none; background: rgb(255 255 255 / 0.35); }
+  .pc-slot.picked button { background: rgb(255 255 255 / 0.6); box-shadow: inset 0 0 0 3px #ffd43b; }
+  .pc-slot.picked::before { content: '▼'; position: absolute; top: -0.65rem; left: 50%; translate: -50% 0; color: #ffd43b; font-size: 0.8rem; text-shadow: 0 1px 0 #1c2335; z-index: 1; animation: pc-bob 0.8s ease-in-out infinite alternate; }
+  .box-icon { width: 80px; height: 60px; image-rendering: pixelated; transition: transform 0.12s; }
+  .box-icon.fallback { width: 64px; height: 64px; object-fit: contain; }
+  .pc-slot button:hover .box-icon { transform: translateY(-3px); }
+  .pc-slot.s-dead .box-icon, .pc-slot.s-failed .box-icon { filter: grayscale(1); opacity: 0.7; }
+  .pc-slot.s-pending .box-icon { opacity: 0.6; }
+}
+@keyframes pc-bob { to { translate: -50% 3px; } }
+
+/* Run Pokédex button (next to the graveyard), and the Run Pokédex panel. */
+.pc-dex img { image-rendering: pixelated; object-fit: contain; }
+.pc-dex-panel { margin-top: 0.8rem; }

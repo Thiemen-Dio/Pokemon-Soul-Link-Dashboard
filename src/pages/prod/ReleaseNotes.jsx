@@ -3,6 +3,51 @@ import { Link } from 'react-router-dom'
 
 const RELEASES = [
   {
+    name: 'Test to prod 2',
+    date: '29 November 2026',
+    summary: 'Four Test projects are now the real site: the in-game style PC box, the new Pokédex, the new run page and achievements.',
+    compare: [
+      ['PC box', 'Every pair as linked sprites', 'Your own box like the in-game PC: boxes of 30, party, graveyard and a Run Pokédex'],
+      ['Pokédex', 'One generation and one type at a time', 'Chip pickers with multi-pick and a “first type” double-tap; a bigger detail card'],
+      ['Run page', 'Randomizer log as its own card', '⚙ Settings per run: who you are, generations, shared nicknames, the randomizer log'],
+      ['Achievements', 'Medals at the bottom of a page', 'Their own page: trainer card, rivals, showcase and every unlock'],
+    ],
+    sections: [
+      {
+        title: 'PC box',
+        points: [
+          'Your own Pokémon as box icons, 30 per box, on a random Gen 3-5 wallpaper. Switch to your partner’s box at the top.',
+          'Point at a Pokémon to see it and its soul-linked partner on the left; click it for both full cards.',
+          'Buttons for the PC boxes, the party and the graveyard, plus the Run Pokédex: everything caught, whole evolution lines count.',
+        ],
+      },
+      {
+        title: 'Pokédex',
+        points: [
+          'Generation and type chips are always open. Switch on multi-pick to choose several.',
+          'Double-tap a type to make it the first type: only Pokémon with that type first are shown.',
+          'Detail card with evolution methods, coloured stat bars, matchups and level-up moves per game. Opened from a run, it starts at that run’s generation.',
+        ],
+      },
+      {
+        title: 'Run page',
+        points: [
+          '⚙ Settings on every run: who you are on this device, which generation the Pokémon and moves follow, shared nicknames, boss info and the randomizer log.',
+          'Each player enters their own catches; a refresh button picks up your partner’s.',
+          'A smaller timeline, a new share text and an evolution watch that reads the randomizer log.',
+        ],
+      },
+      {
+        title: 'Achievements',
+        points: [
+          'The 🏆 at the top of a run opens that run’s achievements. The big Achievements button under your runs and on the home page opens all time.',
+          'Trainer card with score and rank, almost there / rarest / latest, Rivals (who holds each trainer class title), and the full list with filters.',
+          'NEW marks what unlocked since your last visit. Hidden ones stay secret until unlocked.',
+        ],
+      },
+    ],
+  },
+  {
     name: 'Test to prod 1',
     date: '23 November 2026',
     summary: 'What was built in the Test tab is now the real site. The old dashboard is replaced by My runs, and every run gets its own page built around the team.',

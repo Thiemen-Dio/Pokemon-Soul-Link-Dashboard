@@ -104,7 +104,7 @@ export async function getNextEvolutions(speciesIds) {
   if (errors) throw new Error(errors[0].message)
   const out = {}
   for (const s of data.pokemonspecies) {
-    (out[s.evolves_from_species_id] ??= []).push({ id: s.id, name: s.name, generation: s.generation_id, how: evolutionHow(s.pokemonevolutions[0]) })
+    (out[s.evolves_from_species_id] ??= []).push({ id: s.id, name: s.name, generation: s.generation_id, how: evolutionHow(s.pokemonevolutions[0]), level: s.pokemonevolutions[0]?.min_level ?? null, trade: s.pokemonevolutions[0]?.evolutiontrigger?.name === 'trade', item: s.pokemonevolutions[0]?.item?.name ?? null })
   }
   return out
 }
@@ -227,4 +227,49 @@ export function getHoldItems() {
     })
   holdItems.catch(() => { holdItems = null })
   return holdItems
+}
+
+/**
+ * "--Removing Impossible Evolutions--" (and "--Randomized Evolutions--") lines of a randomizer log:
+ * "Kadabra         -> Alakazam        at level 37" → [{ from: 'kadabra', to: 'alakazam', how: 'Lv 37' }].
+ */
+export function parseLogEvolutions(text) {
+  const out = []
+  let inside = false
+  for (const line of text.split(/\r?\n/)) {
+    const t = line.trim()
+    if (/^--.*--$/.test(t)) { inside = /evolution/i.test(t); continue }
+    const m = inside && t.match(/^(.+?)\s+->\s+(.+?)\s+(at level (\d+)|using an? (.+)|.+)$/)
+    if (!m) continue
+    const how = m[4] ? `Lv ${m[4]}` : m[5] ? m[5].toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : m[3]
+    out.push({ from: squash(m[1]), to: squash(m[2]), how, level: m[4] ? Number(m[4]) : null })
+  }
+  return out
+}
+
+/**
+ * A run's settings (saved in runs.rules), with defaults for older runs:
+ * monGen = generation for Pokémon typing, learnsets and abilities; movesGen = generation for move power/type;
+ * sharedNames = one nickname per pair (default) or one per Pokémon; bosses = show boss names and Boss prep.
+ */
+export function runSettings(run) {
+  const r = run.rules ?? {}
+  return {
+    monGen: r.pokemon_gen ?? run.generation,
+    movesGen: r.moves_gen ?? run.generation,
+    sharedNames: r.separate_nicknames !== true,
+    bosses: r.hide_bosses !== true,
+  }
+}
+
+/** The name shown for a player's Pokémon: the pair's shared nickname, or this player's own. */
+export const nickname = (row, player, settings) => (settings?.sharedNames ? row.p1_nickname || row.p2_nickname : row[`${player}_nickname`]) || ''
+
+// Which player this browser belongs to, per run ('p1' | 'p2' | null). shortcut: per browser, move to logins when both play online.
+export const readMe = (runId) => { try { return localStorage.getItem(`dash-me-${runId}`) } catch { return null } }
+export const writeMe = (runId, p) => { try { if (p) localStorage.setItem(`dash-me-${runId}`, p); else localStorage.removeItem(`dash-me-${runId}`) } catch { /* not remembered */ } }
+
+/** The randomizer log's version of an evolution (e.g. a trade made Lv 37), or null. */
+export function logEvolution(log, fromName, toName) {
+  return log?.evos?.find((e) => e.from === squash(fromName) && e.to === squash(toName)) ?? null
 }

@@ -12,6 +12,7 @@ import TypesTab from './pages/prod/pokedex/TypesTab.jsx'
 import ReleaseNotes from './pages/prod/ReleaseNotes.jsx'
 import MyRuns, { RunPage } from './pages/prod/my-runs/MyRuns.jsx'
 import OverlayPage from './pages/prod/my-runs/OverlayPage.jsx'
+import Achievements from './pages/prod/achievements/Achievements.jsx'
 
 /** Header + page frame for every normal page. Logged out: the login page instead. */
 function Layout() {
@@ -51,6 +52,8 @@ export default function App() {
           <Route path="/my-runs/:runName" element={<RunPage />} />
           <Route path="/dashboard" element={<Navigate to="/my-runs" replace />} />
           <Route path="/dashboard/run/:runName" element={<OldRunLink />} />
+          <Route path="/achievements" element={<Achievements />} />
+          <Route path="/achievements/:runName" element={<Achievements />} />
           <Route path="/release-notes" element={<ReleaseNotes />} />
           <Route path="/pokedex" element={<Pokedex />}>
             <Route index element={<PokemonTab />} />

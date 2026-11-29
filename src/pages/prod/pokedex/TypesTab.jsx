@@ -10,7 +10,7 @@ import {
 } from '../../../api/pokeapi.js'
 import { getTypeRoster, rosterTypesInGeneration } from '../../../api/pokeapiGraphql.js'
 import { GenerationPicker, PickerRow } from '../../../components/Pickers.jsx'
-import PokemonDetail from '../../../components/PokemonDetail.jsx'
+import PokemonDetail from './PokemonDetail.jsx'
 import TypeLink from '../../../components/TypeLink.jsx'
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX']

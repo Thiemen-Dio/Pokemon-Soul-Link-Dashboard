@@ -1,5 +1,4 @@
-// My runs: /my-runs = the current run, a new run and every run; /my-runs/:name = one run.
-// RunsOverview (news, history, all runs side by side, Hall of Fame) is shown on the Home page.
+// My runs: the runs overview, the home page parts, and one run's page (planner, run log, PC box, team, story, scouting, share).
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { chartForGeneration, defensiveMatchups, displayName, getTypeData, spriteUrl, TYPE_COLORS } from '../../../api/pokeapi.js'
@@ -9,9 +8,10 @@ import { gameLabel } from '../../../api/games.js'
 import TypeBadge from './TypeBadge.jsx'
 import { Run } from './RunLog.jsx'
 import { PLAYERS, TEAM_SIZE, areaRows, primaryType, teamClash } from '../../../soullink/rules.js'
-import { GIFTS, LEVEL_CAPS, catches, getAreaEncounters, getNextEvolutions, locationSlug, logAreas, logEncounters, logSetsFor, parseRandomizerLog, teamPrimaryTypes, timeAgo, versionOf } from './data.js'
+import { GIFTS, LEVEL_CAPS, catches, getAreaEncounters, getNextEvolutions, locationSlug, logAreas, logEncounters, logEvolution, nickname, readMe, runSettings, teamPrimaryTypes, timeAgo, versionOf } from './data.js'
+import RunSettings from './RunSettings.jsx'
 import { STARTERS } from '../../../components/starters.js'
-import Medals, { overallAchievements, runAchievements } from './Achievements.jsx'
+import PcBox from './PcBox.jsx'
 import NewRunButton from './RunSetup.jsx'
 import TeamPlanner from './TeamPlanner.jsx'
 import MonCard from './MonCard.jsx'
@@ -79,7 +79,19 @@ export default function MyRuns() {
           )
         })}
       </ul>
+      <AchievementsDoor />
     </section>
+  )
+}
+
+/** Big button to the achievements page (all runs). */
+function AchievementsDoor() {
+  return (
+    <Link to="/achievements" className="ach-door">
+      <span className="ach-door-icon" aria-hidden="true">🏆</span>
+      <span><strong>Achievements</strong><span className="status small-print">Every run and your whole career: trainer card, rivals, unlocks.</span></span>
+      <span aria-hidden="true">→</span>
+    </Link>
   )
 }
 
@@ -159,9 +171,7 @@ export function RunsOverview() {
       <Card id="stats" title="All runs side by side" idea="Catches, deaths, survival rate and favourite type per run.">
         <AllRunStats runs={runs} byRun={byRun} rosterById={rosterById} />
       </Card>
-      <Card id="hall" title="Hall of Fame" idea="Achievements over every run you’ve ever played.">
-        <Medals list={overallAchievements(runs, byRun, rosterById, families)} />
-      </Card>
+      <AchievementsDoor />
     </section>
   )
 }
@@ -212,8 +222,8 @@ function HomeHero({ run, encounters }) {
 const SECTIONS = [
   ['Now', [['planner', 'Team planner'], ['log', 'Run log'], ['box', 'PC box']]],
   ['Team', [['caps', 'Level caps'], ['prep', 'Boss prep'], ['coverage', 'Weaknesses'], ['evo', 'Evolutions']]],
-  ['Story', [['graveyard', 'Graveyard'], ['dex', 'Run Pokédex'], ['players', 'Favourite types'], ['badges', 'Achievements'], ['timeline', 'Timeline']]],
-  ['Scouting', [['randolog', 'Randomizer log'], ['route', 'Route finder'], ['areas', 'Area planner']]],
+  ['Story', [['graveyard', 'Graveyard'], ['players', 'Favourite types']]],
+  ['Scouting', [['route', 'Route finder'], ['areas', 'Area planner']]],
   ['Share', [['overlay', 'Overlay'], ['share', 'Summary']]],
 ]
 
@@ -229,20 +239,23 @@ export function RunPage() {
 
   // This run's areas, reloaded whenever either player changes something.
   const runId = run?.id
+  const load = useCallback(() => runId && getEncounters(runId).then(setEncounters).catch((e) => setError(e.message)), [runId])
   useEffect(() => {
     if (!runId) return
     setEncounters(null)
-    const load = () => getEncounters(runId).then(setEncounters).catch((e) => setError(e.message))
     load()
     return subscribeToRun(runId, () => { load(); loadRuns().catch(() => {}) })
-  }, [runId, loadRuns])
+  }, [runId, load, loadRuns])
 
   if (error) return <p className="status error">{error}</p>
   if (!runs) return <p className="status">Loading…</p>
   if (!run) return <p className="status">No run called “{runName}”. <Link to="/my-runs">All runs</Link></p>
   return (
     <section className="dash-page">
-      <Link to="/my-runs" className="new-run-button back-run"><span className="new-run-plus" aria-hidden="true">←</span><strong>My runs</strong></Link>
+      <div className="run-top">
+        <Link to="/my-runs" className="new-run-button back-run"><span className="new-run-plus" aria-hidden="true">←</span><strong>My runs</strong></Link>
+        <Link to={`/achievements/${encodeURIComponent(run.name)}`} className="ach-icon-link" title={`${run.name} achievements`} aria-label={`${run.name} achievements`}>🏆</Link>
+      </div>
       <nav className="dash-jump" aria-label="Sections">
         {SECTIONS.map(([group, items]) => (
           <div key={group} className="jump-group">
@@ -262,6 +275,7 @@ export function RunPage() {
           rosterById={rosterById}
           families={families}
           onError={setError}
+          onRefresh={load}
           onRunChange={(r) => setRuns((list) => list.map((x) => (x.id === r.id ? r : x)))}
         />
       )}
@@ -272,10 +286,14 @@ export function RunPage() {
 // Bosses beaten, per run in this browser. shortcut: not shared between players, store on the run when it matters.
 const readBeaten = (runId) => { try { return Number(localStorage.getItem(`dash-beaten-${runId}`) ?? localStorage.getItem(`test-beaten-${runId}`)) || 0 } catch { return 0 } }
 
-function RunLab({ run, encounters, setEncounters, roster, rosterById, families, onError, onRunChange }) {
-  const gen = run.generation
+function RunLab({ run, encounters, setEncounters, roster, rosterById, families, onError, onRunChange, onRefresh }) {
+  const settings = runSettings(run)
+  // gen = the generation the Pokémon follow (typing, learnsets); the type chart is the game's own.
+  const gen = settings.monGen
   const names = { p1: run.player1_name, p2: run.player2_name }
-  const chart = useChart(gen)
+  const chart = useChart(run.generation)
+  const [me, setMe] = useState(() => readMe(run.id))
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [beaten, setBeatenState] = useState(() => readBeaten(run.id))
   const setBeaten = (n) => { setBeatenState(n); try { localStorage.setItem(`dash-beaten-${run.id}`, String(n)) } catch { /* not remembered */ } }
   // Uploaded randomizer log, per run in this browser. shortcut: not shared with the other player, move to the run row when it matters.
@@ -289,7 +307,7 @@ function RunLab({ run, encounters, setEncounters, roster, rosterById, families, 
   const areasFromLog = useMemo(() => (log ? logAreas(log.sets) : []), [log])
   const rows = areaRows(run.base_game, encounters, areasFromLog)
   const team = rows.filter((r) => r.status === 'team')
-  const props = { run, gen, names, rows, team, encounters, roster, rosterById, families, chart, log, layout: 'b' }
+  const props = { run, gen, names, rows, team, encounters, roster, rosterById, families, chart, log, layout: 'b', settings, me }
 
   // Save fields on one area (favourite, a Pokémon's build, an evolution) and show it straight away.
   async function saveRow(r, changes) {
@@ -308,7 +326,9 @@ function RunLab({ run, encounters, setEncounters, roster, rosterById, families, 
 
   return (
     <>
-      <Category id="cat-now" title={run.name} note={`${gameLabel(run.base_game)} · Gen ${gen} types${run.randomized ? ' · Randomized' : ''} · ${names.p1} & ${names.p2}`}>
+      {settingsOpen && <RunSettings run={run} rows={rows} log={log} setLog={setLog} onRunChange={onRunChange} onClose={() => setSettingsOpen(false)} me={me} setMe={setMe} />}
+      <Category id="cat-now" title={run.name} note={`${gameLabel(run.base_game)} · Pokémon Gen ${gen} · moves Gen ${settings.movesGen}${run.randomized ? ' · Randomized' : ''} · ${names.p1} & ${names.p2}${me ? ` · you are ${names[me]}` : ''}`}
+        action={<button type="button" className="chip-button" onClick={() => setSettingsOpen(true)}>⚙ Settings</button>}>
         <NextUp {...props} beaten={beaten} />
         <Card id="planner" title="Team planner" idea="Both sixes side by side. Click a slot to add a pair, pin the ones you want to keep, then pick what matters and flip through the options.">
           <TeamPlanner {...props} onSave={saveRow} />
@@ -318,12 +338,12 @@ function RunLab({ run, encounters, setEncounters, roster, rosterById, families, 
           <div className="soullink">
             <Run
               run={run} encounters={encounters} setEncounters={setEncounters} roster={roster} families={families} onError={onError} onRunChange={onRunChange}
-              compact logAreas={areasFromLog} layout="b" log={log}
+              compact logAreas={areasFromLog} layout="b" log={log} settings={settings} me={me} onRefresh={onRefresh}
               renderNext={(row, save) => <NextEncounters {...props} row={row} save={save} />}
             />
           </div>
         </details>
-        <Card id="box" title="PC box" idea="Every caught pair as linked sprites. Click a Pokémon for both partners’ cards: stats, moves, item, evolving.">
+        <Card id="box" title="PC box" idea="Your own box, like the in-game PC. Point at a Pokémon to see its soul-linked partner; click it for both cards. The Pokédex button shows everything caught.">
           <PcBox {...props} onSave={saveRow} />
         </Card>
       </Category>
@@ -332,14 +352,16 @@ function RunLab({ run, encounters, setEncounters, roster, rosterById, families, 
         <Card id="caps" title="Level caps" idea="The bosses in order, with their ace’s level as the cap and how many of your team are weak to them. Vanilla numbers: hacks need their own list.">
           <LevelCaps {...props} beaten={beaten} setBeaten={setBeaten} />
         </Card>
-        <Card id="prep" title="Boss prep" idea="For a chosen boss: the best super-effective moves each team member learns by level-up before the cap.">
-          <BossPrep {...props} />
-        </Card>
+        {settings.bosses && (
+          <Card id="prep" title="Boss prep" idea="For a chosen boss: the best super-effective moves each team member learns by level-up before the cap.">
+            <BossPrep {...props} />
+          </Card>
+        )}
         <Card id="coverage" title="Team weaknesses & coverage" idea="How many of your team are weak to each attacking type, and which types your team’s own types hit hard.">
           <Coverage {...props} />
         </Card>
-        <Card id="evo" title="Evolution watch" idea="What your living Pokémon evolve into next and how, limited to evolutions that exist in the run’s generation.">
-          <EvolutionWatch {...props} />
+        <Card id="evo" title="Evolution watch" idea="When your living Pokémon evolve next, measured against the level caps. Uses this run’s randomizer log when it changed an evolution.">
+          <EvolutionWatch {...props} beaten={beaten} />
         </Card>
       </Category>
 
@@ -347,24 +369,12 @@ function RunLab({ run, encounters, setEncounters, roster, rosterById, families, 
         <Card id="graveyard" title="Graveyard" idea="A memorial for fallen pairs. Star the ones you’ll never forget.">
           <Graveyard {...props} onFavorite={toggleFavorite} />
         </Card>
-        <Card id="dex" title="Run Pokédex" idea="This generation’s new Pokémon: coloured if caught in this run, a silhouette if not.">
-          <RunDex {...props} />
-        </Card>
         <Card id="players" title="Favourite types" idea={`What ${names.p1} and ${names.p2} like to catch.`}>
           <Players {...props} />
         </Card>
-        <Card id="badges" title="Achievements" idea="Milestones in this run. The ones over all runs are on the home page.">
-          <Medals list={runAchievements(run, rows, rosterById)} />
-        </Card>
-        <Card id="timeline" title="Run timeline" idea="Every area as a dot in game order, coloured by what happened there.">
-          <Timeline rows={rows} />
-        </Card>
       </Category>
 
-      <Category id="cat-scout" title="Scouting" note="Folded away for now: open when you need them.">
-        <Card id="randolog" title="Randomizer log" idea="Upload the .log file from Universal Pokémon Randomizer ZX: the run log and route finder then show what each route really holds." folded={!run.randomized}>
-          <RandomizerLog {...props} setLog={setLog} />
-        </Card>
+      <Category id="cat-scout" title="Scouting" note={`Folded away for now: open when you need them.${log ? ` Using ${log.file}.` : ' Upload a randomizer log in ⚙ Settings to see each route’s real Pokémon.'}`}>
         <Card id="route" title="Route finder" idea="What can appear on an area in this game, with dupe chance, dupes and type clashes marked." folded>
           <RouteFinder {...props} />
         </Card>
@@ -377,7 +387,7 @@ function RunLab({ run, encounters, setEncounters, roster, rosterById, families, 
         <Card id="overlay" title="Stream overlay" idea="A strip of linked pairs for OBS, at /overlay?run=Name (see-through, updates live)." folded>
           <Overlay {...props} />
         </Card>
-        <Card id="share" title="Share summary" idea="A short text about the run to paste in Discord, WhatsApp or stream chat.">
+        <Card id="share" title="Share the run" idea="A quick update for the group chat. Share (phone) or Copy, and “Another one” for a different vibe.">
           <ShareSummary {...props} />
         </Card>
       </Category>
@@ -385,10 +395,10 @@ function RunLab({ run, encounters, setEncounters, roster, rosterById, families, 
   )
 }
 
-function Category({ id, title, note, children }) {
+function Category({ id, title, note, action, children }) {
   return (
     <section id={id} className="dash-category">
-      <h3 className="category-title">{title}</h3>
+      <div className="category-head"><h3 className="category-title">{title}</h3>{action}</div>
       <p className="status small-print">{note}</p>
       {children}
     </section>
@@ -422,7 +432,7 @@ const monName = (id, rosterById) => rosterById[id]?.label ?? (id ? `#${id}` : '�
 
 // ---- Next up ----
 
-function NextUp({ rows, run, team, chart, rosterById, gen, beaten }) {
+function NextUp({ rows, run, team, chart, rosterById, gen, beaten, settings }) {
   const next = rows.find((r) => r.status === 'pending')
   const caps = LEVEL_CAPS[run.base_game]
   const boss = caps?.[beaten]
@@ -431,11 +441,19 @@ function NextUp({ rows, run, team, chart, rosterById, gen, beaten }) {
   return (
     <div className="next-up">
       <div className="next-tile"><span className="status small-print">Next area</span><strong>{next?.area ?? 'All done'}</strong></div>
-      <div className="next-tile boss" style={{ '--type-color': boss ? TYPE_COLORS[boss[1]] : undefined }}>
-        <span className="status small-print">Next boss</span>
-        <strong>{boss ? boss[0] : caps ? 'All bosses beaten' : 'No list for this game'}</strong>
-        {boss && <span className="small-print">{displayName(boss[1])} · cap Lv {boss[2]}{weak !== null && ` · ${weak}/${mons.length} of your team weak`}</span>}
-      </div>
+      {settings.bosses ? (
+        <div className="next-tile boss" style={{ '--type-color': boss ? TYPE_COLORS[boss[1]] : undefined }}>
+          <span className="status small-print">Next boss</span>
+          <strong>{boss ? boss[0] : caps ? 'All bosses beaten' : 'No list for this game'}</strong>
+          {boss && <span className="small-print">{displayName(boss[1])} · cap Lv {boss[2]}{weak !== null && ` · ${weak}/${mons.length} of your team weak`}</span>}
+        </div>
+      ) : (
+        <div className="next-tile boss">
+          <span className="status small-print">Next boss</span>
+          <strong>{boss ? `Boss ${beaten + 1}: a surprise` : caps ? 'All bosses beaten' : 'No list for this game'}</strong>
+          {boss && <span className="small-print">Cap Lv {boss[2]}</span>}
+        </div>
+      )}
       <div className="next-tile"><span className="status small-print">Team</span><strong>{team.length}/{TEAM_SIZE} pairs</strong></div>
     </div>
   )
@@ -443,7 +461,11 @@ function NextUp({ rows, run, team, chart, rosterById, gen, beaten }) {
 
 // ---- Graveyard ----
 
-function Graveyard({ rows, rosterById, names, onFavorite }) {
+/** "Bob & Al" for a pair, or the one shared pair name. */
+const pairName = (r, rosterById, settings) => (settings.sharedNames && nickname(r, 'p1', settings)) ||
+  PLAYERS.map((p) => nickname(r, p, settings) || monName(r[`${p}_pokemon_id`], rosterById)).join(' & ')
+
+function Graveyard({ rows, rosterById, names, onFavorite, settings }) {
   // Favourites first, then in game order.
   const dead = rows.filter((r) => r.status === 'dead').sort((a, b) => (b.favorite === true) - (a.favorite === true))
   if (dead.length === 0) return <p className="status">Nobody has fallen yet. Long may it last.</p>
@@ -455,7 +477,7 @@ function Graveyard({ rows, rosterById, names, onFavorite }) {
             {r.favorite ? '★' : '☆'}
           </button>
           <span className="grave-mons"><Mon id={r.p1_pokemon_id} /><Mon id={r.p2_pokemon_id} /></span>
-          <strong>{PLAYERS.map((p) => r[`${p}_nickname`] || monName(r[`${p}_pokemon_id`], rosterById)).join(' & ')}</strong>
+          <strong>{pairName(r, rosterById, settings)}</strong>
           <span className="status small-print">Caught on {r.area}</span>
           {r.died_at && <span className="small-print grave-how">{r.died_at}</span>}
           <span className="status small-print">{names.p1} & {names.p2}</span>
@@ -574,13 +596,14 @@ function RouteFinder({ run, gen, rows, encounters, roster, rosterById, families,
 // ---- Next encounter (inside the run log) ----
 
 /** Under the open area: tap what you caught. Known routes list their Pokémon; randomized ones without a log get a search. */
-function NextEncounters({ run, gen, row, save, roster, rosterById, families, encounters, names, log, layout }) {
+function NextEncounters({ run, gen, row, save, roster, rosterById, families, encounters, names, log, layout, me }) {
   const state = useAreaMons(run, row.area, roster, log)
   const known = !run.randomized || state.source === 'log'
   const [searching, setSearching] = useState(false)
   const [q, setQ] = useState('')
   const [time, setTime] = useState('all')
-  const free = PLAYERS.filter((p) => !row[`${p}_pokemon_id`])
+  // Known player: only their own pick button (the partner fills in theirs).
+  const free = PLAYERS.filter((p) => !row[`${p}_pokemon_id`] && (!me || p === me))
   if (free.length === 0) return null
 
   const search = !known || searching
@@ -611,7 +634,7 @@ function NextEncounters({ run, gen, row, save, roster, rosterById, families, enc
         {chips && <span className="status small-print">{list.length} of {state.mons.length}</span>}
         {known && <button type="button" className="chip-button" onClick={() => setSearching((s) => !s)}>{searching ? 'Back to the route list' : 'Not listed? Search all'}</button>}
       </div>
-      {!known && <p className="status small-print">Randomized run: search what you found. Upload the randomizer log (Scouting) to see each route’s real Pokémon here.</p>}
+      {!known && <p className="status small-print">Randomized run: search what you found. Upload the randomizer log in ⚙ Settings to see each route’s real Pokémon here.</p>}
       {!search && state.source === 'log' && <p className="status small-print">From your randomizer log, so only your game. Enter what you each caught in the area above, or use “Search all”.</p>}
       {!search && state.status === 'loading' && <p className="status">Loading encounters…</p>}
       {!search && state.status === 'error' && <p className="status error">{state.message}</p>}
@@ -657,82 +680,9 @@ function NextEncounters({ run, gen, row, save, roster, rosterById, families, enc
   )
 }
 
-// ---- Randomizer log ----
-
-function RandomizerLog({ log, setLog, rows }) {
-  const [error, setError] = useState('')
-  async function load(file) {
-    const sets = parseRandomizerLog(await file.text())
-    if (sets.length === 0) return setError('No “--Wild Pokemon--” section in this file. Is it a Universal Pokémon Randomizer ZX log, with wild Pokémon randomized?')
-    setError('')
-    setLog({ file: file.name, sets })
-  }
-  const missing = log ? rows.filter((r) => logSetsFor(r.area, log.sets).length === 0).map((r) => r.area) : []
-  return (
-    <>
-      <div className="toolbar">
-        <input type="file" accept=".log,.txt" aria-label="Randomizer log file" onChange={(e) => e.target.files[0] && load(e.target.files[0])} />
-        {log && <button type="button" className="chip-button" onClick={() => setLog(null)}>Remove log</button>}
-      </div>
-      {error && <p className="status error">{error}</p>}
-      {log && (
-        <p className="status">
-          {log.file}: {log.sets.length} encounter sets, {rows.length - missing.length} of {rows.length} areas matched.
-          {missing.length > 0 && <span className="small-print"> No match (gifts, starters or different names): {missing.join(', ')}.</span>}
-        </p>
-      )}
-      <p className="status small-print">The file stays in this browser: nothing is uploaded to the database, so the other player loads it on their own device.</p>
-    </>
-  )
-}
-
-// ---- PC box ----
-
-const BOX_FILTERS = { all: ['All', null], alive: ['Alive', ['team', 'box']], team: ['Team', ['team']], box: ['PC', ['box']], dead: ['Dead', ['dead', 'failed']] }
-
-/** Every caught pair as linked sprites, like a PC box. Click a pair for both Pokémon's cards. */
-function PcBox({ run, rows, rosterById, names, chart, onSave }) {
-  const [filter, setFilter] = useState('all')
-  const [open, setOpen] = useState(null) // { area, player }
-  const pairs = rows.filter((r) => (r.p1_pokemon_id || r.p2_pokemon_id) && (!BOX_FILTERS[filter][1] || BOX_FILTERS[filter][1].includes(r.status)))
-  const sel = rows.find((r) => r.area === open?.area)
-  const label = (r, p) => r[`${p}_nickname`] || rosterById[r[`${p}_pokemon_id`]]?.label || '—'
-  return (
-    <>
-      <div className="tabs encounter-filter" role="group" aria-label="Show pairs">
-        {Object.entries(BOX_FILTERS).map(([k, [text]]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{text}</button>)}
-      </div>
-      {pairs.length === 0 ? <p className="status">Nothing here yet.</p> : (
-        <ul className="pc-box">
-          {pairs.map((r) => (
-            <li key={r.area} className={`s-${r.status}`}>
-              <div className={open?.area === r.area ? 'pc-pair open' : 'pc-pair'}>
-                {PLAYERS.map((p) => (
-                  <button key={p} type="button" onClick={() => setOpen(open?.area === r.area && open.player === p ? null : { area: r.area, player: p })} title={`${label(r, p)} (${names[p]}) · ${r.area}`} aria-pressed={open?.area === r.area && open.player === p}>
-                    {r[`${p}_pokemon_id`] ? <img className="pixel" src={spriteUrl(r[`${p}_pokemon_id`])} alt={label(r, p)} width="64" height="64" loading="lazy" /> : <span className="pc-empty">?</span>}
-                  </button>
-                ))}
-              </div>
-              <span className="small-print pc-area">{r.area}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="status small-print">Each tile is one linked pair ({names.p1} left, {names.p2} right). Green team, blue PC, red dead, grey failed.</p>
-      {sel && (
-        <div className="pair-cards">
-          {(open.player === 'p1' ? PLAYERS : [...PLAYERS].reverse()).map((p) => (
-            <MonCard key={p} run={run} chart={chart} row={sel} player={p} names={names} rosterById={rosterById} onSave={onSave} picked={p === open.player} />
-          ))}
-        </div>
-      )}
-    </>
-  )
-}
-
 // ---- Level caps ----
 
-function LevelCaps({ run, team, gen, rosterById, chart, beaten, setBeaten }) {
+function LevelCaps({ run, team, gen, rosterById, chart, beaten, setBeaten, settings }) {
   const caps = LEVEL_CAPS[run.base_game]
   const mons = teamMons(team, rosterById)
   if (!caps) return <p className="status">No boss list for {gameLabel(run.base_game)} yet.</p>
@@ -740,14 +690,16 @@ function LevelCaps({ run, team, gen, rosterById, chart, beaten, setBeaten }) {
     <>
       <ol className="caps">
         {caps.map(([boss, type, level], i) => {
+          // Surprise runs: a boss stays hidden until you've beaten it.
+          const shown = settings.bosses || i < beaten
           // Boss danger: how many team members take super-effective hits from the boss's type.
-          const weak = chart && mons.length ? matchupCounts(chart, mons, gen, type).weak : null
+          const weak = shown && chart && mons.length ? matchupCounts(chart, mons, gen, type).weak : null
           return (
-            <li key={boss} className={i < beaten ? 'done' : i === beaten ? 'current' : ''} style={{ '--type-color': TYPE_COLORS[type] }}>
+            <li key={boss} className={i < beaten ? 'done' : i === beaten ? 'current' : ''} style={{ '--type-color': shown ? TYPE_COLORS[type] : undefined }}>
               <button type="button" onClick={() => setBeaten(i + 1 === beaten ? i : i + 1)} title="Mark beaten">
                 <span className="cap-level">{level}</span>
-                <span className="cap-boss">{boss}</span>
-                <span className="cap-type">{displayName(type)}</span>
+                <span className="cap-boss">{shown ? boss : `Boss ${i + 1}`}</span>
+                <span className="cap-type">{shown ? displayName(type) : '?'}</span>
                 {weak !== null && <span className={weak >= mons.length / 2 ? 'cap-risk high' : 'cap-risk'}>{weak}/{mons.length} weak</span>}
               </button>
             </li>
@@ -809,8 +761,17 @@ function Coverage({ team, gen, rosterById, chart }) {
 
 // ---- Timeline ----
 
+/** small: one thin strip of tiny dots with the count, under the run name. */
 function Timeline({ rows, small }) {
   const done = rows.filter((r) => r.status !== 'pending').length
+  if (small) return (
+    <div className="mini-timeline" title="Every area in game order: green team, blue PC, red dead, grey failed, hollow not yet">
+      <div className="timeline" role="list">
+        {rows.map((r) => <span key={r.area} role="listitem" className={`dot s-${r.status}`} title={`${r.area}: ${r.status}`} />)}
+      </div>
+      <span className="status small-print">{done}/{rows.length} areas</span>
+    </div>
+  )
   return (
     <>
       <div className="timeline" role="list">
@@ -900,32 +861,25 @@ function AllRunStats({ runs, byRun, rosterById }) {
   )
 }
 
-// ---- Run Pokédex ----
-
-function RunDex({ gen, encounters, rosterById }) {
-  const caught = new Set(catches(encounters).map((c) => rosterById[c.id]?.dex ?? c.id))
-  // Species introduced in this generation (base forms only: regional forms share a dex number).
-  const species = Object.values(rosterById).filter((e) => e.generation === gen && e.id === e.dex)
-  const have = species.filter((s) => caught.has(s.dex)).length
-  return (
-    <>
-      <p className="status">{have} of {species.length} Gen {gen} species caught in this run{caught.size > have ? `, plus ${caught.size - have} from other generations` : ''}.</p>
-      <ul className="run-dex">
-        {species.map((s) => (
-          <li key={s.id} className={caught.has(s.dex) ? 'got' : ''} title={s.label}>
-            <img src={spriteUrl(s.id)} alt={s.label} width="48" height="48" loading="lazy" className="pixel" />
-          </li>
-        ))}
-      </ul>
-    </>
-  )
-}
-
 // ---- Evolution watch ----
 
-function EvolutionWatch({ rows, gen, rosterById, names }) {
+/**
+ * Where an evolution level falls on the game's curve (see ~/.claude/pokemon-soullink-design.md: think in
+ * curve position, not level numbers): before which boss cap, or only after the last one.
+ */
+function curveNote(level, caps, beaten, settings) {
+  if (!level || !caps) return null
+  const at = caps.findIndex(([, , cap]) => cap >= level)
+  const bossName = (i) => (settings.bosses || i < beaten ? caps[i][0] : `boss ${i + 1}`)
+  if (at < 0) return { tone: 'late', text: `Only after the last cap (Lv ${caps.at(-1)[2]}): a late bloomer` }
+  if (at < beaten) return { tone: 'ready', text: `Fits under the cap now` }
+  return { tone: at === beaten ? 'ready' : 'later', text: `Before ${bossName(at)} (cap Lv ${caps[at][2]})` }
+}
+
+function EvolutionWatch({ run, rows, gen, rosterById, names, settings, log, beaten }) {
+  const caps = LEVEL_CAPS[run.base_game]
   const alive = rows.filter((r) => r.status === 'team' || r.status === 'box')
-  const mons = alive.flatMap((r) => PLAYERS.filter((p) => r[`${p}_pokemon_id`]).map((p) => ({ area: r.area, status: r.status, player: p, nickname: r[`${p}_nickname`], entry: rosterById[r[`${p}_pokemon_id`]] }))).filter((m) => m.entry)
+  const mons = alive.flatMap((r) => PLAYERS.filter((p) => r[`${p}_pokemon_id`]).map((p) => ({ area: r.area, status: r.status, player: p, nickname: nickname(r, p, settings), entry: rosterById[r[`${p}_pokemon_id`]] }))).filter((m) => m.entry)
   const key = [...new Set(mons.map((m) => m.entry.dex))].sort((a, b) => a - b).join(',')
   const [evos, setEvos] = useState(null)
   useEffect(() => {
@@ -933,19 +887,41 @@ function EvolutionWatch({ rows, gen, rosterById, names }) {
   }, [key])
   if (!evos) return <p className="status">Looking up evolutions…</p>
   // Only evolutions that existed in the run's generation (no Espeon in a Gen 1 run).
-  const list = mons.map((m) => ({ ...m, next: (evos[m.entry.dex] ?? []).filter((e) => e.generation <= gen) })).filter((m) => m.next.length)
+  // This run's version of each evolution: the randomizer log's change wins over the normal game.
+  const withRun = (m, e) => {
+    const fix = logEvolution(log, m.entry.name, e.name)
+    const level = fix ? fix.level : e.level
+    const note = e.trade && !fix ? { tone: 'late', text: 'Trade evolution: needs a trade (the log has no fix for it)' }
+      : (fix?.how ?? e.how)?.match(/stone|item/i) || (!fix && e.item) ? { tone: 'later', text: `Needs the item: depends on when you find it` }
+      : curveNote(level, caps, beaten, settings)
+    return { ...e, how: fix?.how ?? e.how, fromLog: !!fix, note }
+  }
+  const list = mons.map((m) => ({ ...m, next: (evos[m.entry.dex] ?? []).filter((e) => e.generation <= gen).map((e) => withRun(m, e)) })).filter((m) => m.next.length)
     .sort((a, b) => (b.status === 'team') - (a.status === 'team'))
   if (list.length === 0) return <p className="status">No team or PC Pokémon with an evolution left.</p>
   return (
-    <ul className="evo-watch">
-      {list.map((m) => (
-        <li key={`${m.area}-${m.player}`} className={m.status === 'team' ? 'on-team' : ''}>
-          <Mon id={m.entry.id} size={40} />
-          <span><strong>{m.nickname || m.entry.label}</strong> <span className="status small-print">{names[m.player]} · {m.area}</span></span>
-          <span className="evo-next">{m.next.map((e) => <span key={e.id}><Mon id={e.id} size={40} />{displayName(e.name)} <em>{e.how}</em></span>)}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="evo-watch">
+        {list.map((m) => (
+          <li key={`${m.area}-${m.player}`} className={m.status === 'team' ? 'on-team' : ''}>
+            <Mon id={m.entry.id} size={40} />
+            <span><strong>{m.nickname || m.entry.label}</strong> <span className="status small-print">{names[m.player]} · {m.area}</span></span>
+            <span className="evo-next">
+              {m.next.map((e) => (
+                <span key={e.id}>
+                  <Mon id={e.id} size={40} />{displayName(e.name)} <em>{e.how}{e.fromLog && ' (your log)'}</em>
+                  {e.note && <span className={`evo-note ${e.note.tone}`}>{e.note.text}</span>}
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="status small-print">
+        {log?.evos?.length ? `Uses ${log.file}: ${log.evos.length} evolutions changed by the randomizer. ` : 'No randomizer log with evolution changes: normal game evolutions. '}
+        Green = fits under the next cap, grey = later in the game, red = only after the last cap or not possible without help.
+      </p>
+    </>
   )
 }
 
@@ -983,16 +959,41 @@ function Players({ encounters, rosterById, gen, names }) {
 
 // ---- Share summary ----
 
-function ShareSummary({ run, rows, team, rosterById, names }) {
+// Openers and mood lines for the share text; "Another one" cycles through them. Relaxed, like a message to friends.
+const OPENERS = [
+  (n, g) => `🔗 ${g} Soul Link update (${n.p1} & ${n.p2})`,
+  (n, g) => `🔗 ${n.p1} and ${n.p2} in ${g}: if one Pokémon goes down, its partner goes with it.`,
+  (n, g) => `🔗 Quick update on our ${g} Soul Link:`,
+  (n, g) => `🔗 Still alive in ${g}. Mostly. (${n.p1} & ${n.p2})`,
+]
+function moodLine(dead, used) {
+  if (used === 0) return 'Just getting started, nobody lost yet.'
+  if (dead === 0) return 'No losses so far. Not getting cocky. 😎'
+  if (dead === 1) return 'One pair down. We’ll be fine.'
+  if (dead <= 3) return `${dead} pairs down. Getting a bit tense. 😬`
+  if (dead <= 6) return `${dead} pairs gone. The graveyard is filling up. 🪦`
+  return `${dead} pairs gone. This one is hanging by a thread. 💀`
+}
+
+function ShareSummary({ run, rows, team, rosterById, names, settings }) {
   const [copied, setCopied] = useState(false)
-  const dead = rows.filter((r) => r.status === 'dead').length
+  const [take, setTake] = useState(0)
+  const dead = rows.filter((r) => r.status === 'dead')
   const used = rows.filter((r) => r.status !== 'pending').length
-  const pair = (r) => PLAYERS.map((p) => r[`${p}_nickname`] || monName(r[`${p}_pokemon_id`], rosterById)).join(' & ')
+  const caught = rows.filter((r) => r.p1_pokemon_id && r.p2_pokemon_id).length
+  const name = (r) => pairName(r, rosterById, settings)
+  const lastLoss = dead.at(-1)
+  const status = run.status === 'won' ? '🏆 We beat it!' : run.status === 'lost' ? '💀 Run over. It was fun while it lasted.' : null
   const text = [
-    `${run.name} (${gameLabel(run.base_game)}) · ${names.p1} & ${names.p2}`,
-    `Areas used: ${used}/${rows.length} · Deaths: ${dead}`,
-    `Team: ${team.map(pair).join(', ') || 'nobody yet'}`,
-  ].join('\n')
+    OPENERS[take % OPENERS.length](names, run.name),
+    '',
+    status,
+    `📍 ${used}/${rows.length} areas · ${caught} pairs caught`,
+    moodLine(dead.length, used),
+    team.length ? `⚔️ Team: ${team.map(name).join(', ')}` : '⚔️ No team yet, still catching.',
+    lastLoss && `🕊️ RIP ${name(lastLoss)}${lastLoss.died_at ? ` (${lastLoss.died_at})` : ''}`,
+  ].filter((l) => l !== null && l !== undefined && l !== false).join('\n')
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(text)
@@ -1000,10 +1001,16 @@ function ShareSummary({ run, rows, team, rosterById, names }) {
       setTimeout(() => setCopied(false), 2000)
     } catch { /* clipboard blocked: the text can still be selected by hand */ }
   }
+  // Phones: the share sheet (WhatsApp, Discord…). Elsewhere: copy.
+  const share = () => navigator.share?.({ text }).catch(() => {})
   return (
     <div className="share">
       <pre>{text}</pre>
-      <button type="button" className="chip-button" onClick={copy}>{copied ? 'Copied' : 'Copy text'}</button>
+      <div className="toolbar">
+        {navigator.share && <button type="button" className="primary-button" onClick={share}>Share</button>}
+        <button type="button" className="chip-button" onClick={copy}>{copied ? 'Copied' : 'Copy text'}</button>
+        <button type="button" className="chip-button" onClick={() => setTake((t) => t + 1)}>Another one</button>
+      </div>
     </div>
   )
 }
@@ -1048,11 +1055,11 @@ function History({ runs, byRun, rosterById, families }) {
 
 // ---- Boss prep ----
 
-function BossPrep({ run, team, rosterById, names, chart }) {
+function BossPrep({ run, team, rosterById, names, chart, settings }) {
   const caps = LEVEL_CAPS[run.base_game]
   const [bossIndex, setBossIndex] = useState(0)
   const [data, setData] = useState(null) // { moves: {id: move}, learnsets: {monId: {moveId: ways}} }
-  const mons = team.flatMap((r) => PLAYERS.map((p) => ({ p, area: r.area, nickname: r[`${p}_nickname`], entry: rosterById[r[`${p}_pokemon_id`]] }))).filter((m) => m.entry)
+  const mons = team.flatMap((r) => PLAYERS.map((p) => ({ p, area: r.area, nickname: nickname(r, p, settings), entry: rosterById[r[`${p}_pokemon_id`]] }))).filter((m) => m.entry)
   const ids = mons.map((m) => m.entry.id).join(',')
 
   useEffect(() => {

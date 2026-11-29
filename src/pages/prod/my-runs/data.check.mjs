@@ -1,4 +1,4 @@
-// Self-check for the Test tab helpers. Run: node src/pages/test/data.check.mjs
+// Self-check for the My runs helpers. Run: node src/pages/prod/my-runs/data.check.mjs
 import assert from 'node:assert/strict'
 const d = await import('./data.js')
 assert.equal(d.locationSlug('Route 1', 5), 'unova-route-1')
@@ -35,3 +35,18 @@ const roster = [{ id: 506, dex: 506, name: 'lillipup' }, { id: 29, dex: 29, name
 assert.deepEqual(d.logEncounters('Route 1', sets, roster).map((m) => m.id).sort(), [29, 506])
 assert.equal(d.logEncounters('Route 10', sets, roster)[0].where, 'Grass/Cave')
 console.log('log checks passed')
+
+// Evolution fixes in a log, and run settings.
+const evoLog = `--Removing Impossible Evolutions--
+Kadabra         -> Alakazam        at level 37
+Slowpoke        -> Slowking        using a WATER STONE
+--Random 2-Evolution Starters--
+Set starter 1 to Machop`
+assert.deepEqual(d.parseLogEvolutions(evoLog), [
+  { from: 'kadabra', to: 'alakazam', how: 'Lv 37', level: 37 },
+  { from: 'slowpoke', to: 'slowking', how: 'Water Stone', level: null },
+])
+assert.deepEqual(d.runSettings({ generation: 3, rules: null }), { monGen: 3, movesGen: 3, sharedNames: true, bosses: true })
+assert.equal(d.nickname({ p1_nickname: 'Bob', p2_nickname: 'Al' }, 'p2', { sharedNames: true }), 'Bob')
+assert.equal(d.nickname({ p1_nickname: 'Bob', p2_nickname: 'Al' }, 'p2', { sharedNames: false }), 'Al')
+console.log('log + settings checks passed')

@@ -1,0 +1,10 @@
+Test tab assets (Pokémon is © Nintendo / Creatures / GAME FREAK; used for a private fan dashboard).
+- wallpapers/: original Gen 3-5 PC box wallpapers as packaged in "Canon PC Wallpapers [Cobblemon]"
+  by dhi_awesome (MPL-2.0), https://modrinth.com/project/chI5vWhB
+- icons/team.png (Hisuian Poké Ball), icons/grave.png (Odd Keystone): bag item icons (outline style)
+  from PokéSprite by msikma, https://github.com/msikma/pokesprite
+- icons/pc.png: the Diamond/Pearl Pokémon Center PC from The Spriters Resource,
+  https://www.spriters-resource.com/ds_dsi/pokemondiamondpearl/asset/6974/ (source: docs/sprite-sources/gen4_pc.png),
+  dark and white outline added, sized to match the other two icons
+- icons/pokedex.svg: an original pixel drawing of an opened flip Pokédex, made for this dashboard
+  (drawn by docs/sprite-sources/draw-dex.mjs: shading, black + white rim to match the other icons)

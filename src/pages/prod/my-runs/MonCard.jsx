@@ -3,35 +3,46 @@
 // (p1_build / p2_build); evolving changes the run's Pokémon.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { defensiveMatchups, displayName, spriteUrl, TYPE_COLORS } from '../../../api/pokeapi.js'
-import { getAbilities, getGames, getLearnset, getMoves, rosterTypesInGeneration } from '../../../api/pokeapiGraphql.js'
+import { getAbilities, getGames, getLearnset, getMovesInGeneration, rosterTypesInGeneration } from '../../../api/pokeapiGraphql.js'
 import TypeBadge from './TypeBadge.jsx'
-import PokemonDetail from '../../../components/PokemonDetail.jsx'
-import { getHoldItems, getMonStats, getNextEvolutions } from './data.js'
+import PokemonDetail from '../pokedex/PokemonDetail.jsx'
+import CategoryIcon from './CategoryIcon.jsx'
+import { getHoldItems, getMonStats, getNextEvolutions, nickname, runSettings } from './data.js'
 import { HELD_ITEMS, NATURES, STAT_KEYS, itemLabel, itemSprite, withBuild } from './items.js'
 
 const STAT_LABELS = { hp: 'HP', attack: 'Atk', defense: 'Def', 'special-attack': 'SpA', 'special-defense': 'SpD', speed: 'Spe' }
 const STATUS_TEXT = { team: 'on the team', box: 'in the PC', dead: 'dead', failed: 'failed', skipped: 'skipped', pending: 'waiting for the partner' }
 const animatedUrl = (id) => spriteUrl(id).replace(/\/(\d+)\.png$/, '/other/showdown/$1.gif')
+const MOVE_TABS = [['level', 'Level-up'], ['machine', 'TM & tutor'], ['other', 'All other moves']]
 
-/** Moves this Pokémon can have in the run's game: learnable ones first, then every move of the generation. */
-function useMoveOptions(run, id) {
+/**
+ * Moves this Pokémon can have: { level: [{ move, level }], machine: [move], other: [move], starting, byId }.
+ * Learnsets come from the game (or, when the Pokémon follow another generation, that generation's latest game);
+ * power and type follow the run's move generation. Each list leaves out the moves of the lists before it.
+ */
+function useMoveOptions(run, id, monGen, movesGen) {
   const [state, setState] = useState(null)
   useEffect(() => {
     let live = true
     ;(async () => {
-      const game = (await getGames()).find((g) => g.name === run.base_game)
-      const [moves, learnset] = await Promise.all([getMoves(), getLearnset(id, game?.id ?? null)])
-      const canLearn = new Set(Object.keys(learnset).map(Number))
-      const list = moves.filter((m) => m.generation <= run.generation)
-        .sort((a, b) => canLearn.has(b.id) - canLearn.has(a.id) || a.name.localeCompare(b.name))
-      // Moves it knows at level 1 in this game (the last four, like the game keeps).
+      const games = await getGames()
+      const game = monGen === run.generation ? games.find((g) => g.name === run.base_game) : games.filter((g) => g.generation === monGen).at(-1)
+      const [all, learnset] = await Promise.all([getMovesInGeneration(movesGen), getLearnset(id, game?.id ?? null)])
+      const moves = all.filter((m) => m.generation <= run.generation)
       const byId = Object.fromEntries(moves.map((m) => [m.id, m]))
-      const starting = Object.entries(learnset).filter(([, ways]) => ways.some((w) => w.method === 'level-up' && w.level === 1))
-        .map(([moveId]) => byId[moveId]).filter(Boolean).slice(-4).map(toSaved)
-      if (live) setState({ list, canLearn, starting })
-    })().catch(() => live && setState({ list: [], canLearn: new Set(), starting: [] }))
+      const level = Object.entries(learnset).flatMap(([moveId, ways]) => ways.filter((w) => w.method === 'level-up' && byId[moveId]).map((w) => ({ move: byId[moveId], level: w.level })))
+        .sort((a, b) => a.level - b.level || a.move.name.localeCompare(b.move.name))
+      const seen = new Set(level.map((l) => l.move.id))
+      const machine = Object.entries(learnset).filter(([moveId, ways]) => !seen.has(Number(moveId)) && byId[moveId] && ways.some((w) => w.method !== 'level-up'))
+        .map(([moveId]) => byId[moveId]).sort((a, b) => a.name.localeCompare(b.name))
+      machine.forEach((m) => seen.add(m.id))
+      const other = moves.filter((m) => !seen.has(m.id)).sort((a, b) => a.name.localeCompare(b.name))
+      // Moves it knows at level 1 in this game (the last four, like the game keeps).
+      const starting = level.filter((l) => l.level === 1).map((l) => l.move).slice(-4).map(toSaved)
+      if (live) setState({ level, machine, other, starting, byId })
+    })().catch(() => live && setState({ level: [], machine: [], other: [], starting: [], byId: {} }))
     return () => { live = false }
-  }, [run.base_game, run.generation, id])
+  }, [run.base_game, run.generation, id, monGen, movesGen])
   return state
 }
 
@@ -51,6 +62,19 @@ const valueColor = (v) => (v < 30 ? '#f34444' : v < 60 ? '#ff7f0f' : v < 90 ? '#
 
 const toSaved = (m) => ({ id: m.id, name: m.name, type: m.type, power: m.power, category: m.category })
 
+/** A filled move slot, opened: what the move does. */
+function MoveInfo({ move }) {
+  return (
+    <div className="move-info" style={{ '--type-color': TYPE_COLORS[move.type] }}>
+      <strong>{displayName(move.name)} <span className="small-print move-meta"><CategoryIcon category={move.category} size={15} />{displayName(move.type)} · {move.power ? `${move.power} power` : 'status'}</span></strong>
+      <span className="small-print">
+        {move.accuracy ? `${move.accuracy}% accuracy` : 'Never misses'}{move.pp ? ` · ${move.pp} PP` : ''}{move.priority ? ` · priority ${move.priority > 0 ? '+' : ''}${move.priority}` : ''}
+      </span>
+      {move.short && <span className="small-print">{move.short}</span>}
+    </div>
+  )
+}
+
 /** Abilities this Pokémon can have in the run's generation (none before Gen 3, hidden ones from Gen 5). */
 function useAbilityOptions(id, gen) {
   const [list, setList] = useState(null)
@@ -66,15 +90,18 @@ function useAbilityOptions(id, gen) {
   return list
 }
 
-export default function MonCard({ run, row, player, names, rosterById, chart, onSave, picked }) {
+export default function MonCard({ run, row, player, names, rosterById, chart, onSave, picked, settings = runSettings(run) }) {
+  // gen = the game (items, natures); monGen = what the Pokémon follow (typing, abilities, learnsets).
   const gen = run.generation
+  const { monGen, movesGen } = settings
   const id = row[`${player}_pokemon_id`]
   const entry = rosterById[id]
   const build = row[`${player}_build`] ?? {}
   const [itemTab, setItemTab] = useState('held')
   const [allItems, setAllItems] = useState(null)
   const [dexOpen, setDexOpen] = useState(null) // Pokédex pop-up on the run page
-  const types = entry ? rosterTypesInGeneration(entry, gen) : []
+  const types = entry ? rosterTypesInGeneration(entry, monGen) : []
+  const nick = nickname(row, player, settings)
 
   const [stats, setStats] = useState(null)
   useEffect(() => {
@@ -89,15 +116,34 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
     if (!dex) return
     getNextEvolutions([dex]).then((e) => setEvos((e[dex] ?? []).filter((x) => x.generation <= gen))).catch(() => setEvos([]))
   }, [dex, gen])
-  const moveOptions = useMoveOptions(run, id)
-  const abilities = useAbilityOptions(id, gen)
+  const moveOptions = useMoveOptions(run, id, monGen, movesGen)
+  const abilities = useAbilityOptions(id, monGen)
   // Until moves are set, it starts with its level 1 moves.
   const starting = build.moves === undefined && moveOptions?.starting?.length > 0
-  const moves = build.moves ?? moveOptions?.starting ?? []
-  const byLabel = useMemo(() => Object.fromEntries((moveOptions?.list ?? []).map((m) => [displayName(m.name).toLowerCase(), m])), [moveOptions])
+  // Saved moves show with this run's move generation (power, type, category).
+  const moves = (build.moves ?? moveOptions?.starting ?? []).map((m) => (moveOptions?.byId[m.id] ? toSaved(moveOptions.byId[m.id]) : m))
 
-  const [adding, setAdding] = useState(false) // the empty move block being typed in
+  const [movesOpen, setMovesOpen] = useState(false) // the move picker under the four blocks
+  const [moveTab, setMoveTab] = useState('level')
   const [moveText, setMoveText] = useState('')
+  const [activeMove, setActiveMove] = useState(null) // index of the filled slot showing its info
+  const [swapAt, setSwapAt] = useState(null) // index the picker replaces (null = adds a move)
+  const moveRef = useRef(null)
+  const closeMoves = useMemo(() => () => { setMovesOpen(false); setSwapAt(null); setActiveMove(null) }, [])
+  useClickOutside(moveRef, closeMoves, movesOpen)
+  // A click anywhere else closes the move info, and cancels a swap (with its picker).
+  // Clicks on a move's own buttons, the info box and (while swapping) the picker are handled there.
+  useEffect(() => {
+    if (activeMove === null && swapAt === null) return
+    const down = (e) => {
+      if (e.target.closest?.('.move-block.filled, .move-info')) return
+      if (swapAt !== null && e.target.closest?.('.move-picker-wrap')) return
+      setActiveMove(null)
+      if (swapAt !== null) { setSwapAt(null); setMovesOpen(false) }
+    }
+    document.addEventListener('pointerdown', down)
+    return () => document.removeEventListener('pointerdown', down)
+  }, [activeMove, swapAt])
   const [itemsOpen, setItemsOpen] = useState(false)
   const itemRef = useRef(null)
   const closeItems = useMemo(() => () => setItemsOpen(false), [])
@@ -107,14 +153,24 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
   if (!id) return <div className="mon-card"><span className="mon-owner">{names[player]}</span><p className="status">Not caught yet.</p></div>
 
   const saveBuild = (changes) => onSave(row, { [`${player}_build`]: { ...build, ...changes } })
-  function addMove(text) {
-    setMoveText(text)
-    const m = byLabel[text.trim().toLowerCase()]
-    if (!m || moves.length >= 4 || moves.some((x) => x.id === m.id)) return
-    setMoveText('')
-    setAdding(false)
+  function addMove(m) {
+    if (moves.some((x) => x.id === m.id)) return
+    if (swapAt !== null) {
+      // Swap: the picked move takes the slot's place.
+      saveBuild({ moves: moves.map((x, i) => (i === swapAt ? toSaved(m) : x)) })
+      closeMoves()
+      return
+    }
+    if (moves.length >= 4) return
+    if (moves.length === 3) setMovesOpen(false)
     saveBuild({ moves: [...moves, toSaved(m)] })
   }
+  const forget = (i) => { saveBuild({ moves: moves.filter((_, j) => j !== i) }); closeMoves() }
+  const swap = (i) => { setSwapAt(i); setMovesOpen(true) }
+  // The open tab's moves, filtered by the search text.
+  const q = moveText.trim().toLowerCase()
+  const tabMoves = !moveOptions ? [] : (moveTab === 'level' ? moveOptions.level : moveOptions[moveTab].map((move) => ({ move })))
+    .filter(({ move }) => !q || displayName(move.name).toLowerCase().includes(q) || move.type === q)
   const openItems = () => {
     setItemsOpen((o) => !o)
     if (!allItems) getHoldItems().then(setAllItems).catch(() => setAllItems([]))
@@ -124,7 +180,6 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
   const eff = withBuild(stats, build)
   const itemBoost = HELD_ITEMS[build.item]?.boost ?? {}
   const [natUp, natDown] = NATURES[build.nature] ?? []
-  const listId = `moves-${player}-${row.area.replace(/\W+/g, '-')}`
   // The ability it has: the saved one, or the only one it can have.
   const ability = build.ability ?? (abilities?.filter((a) => !a.hidden).length === 1 ? abilities[0].name : null)
   const abilityInfo = abilities?.find((a) => a.name === ability)
@@ -141,16 +196,17 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
         <div>
           <span className="mon-owner">{names[player]} · {row.area} · {STATUS_TEXT[row.status]}</span>
           <div className="mon-card-title">
-            <strong className="mon-card-name">{row[`${player}_nickname`] || entry?.label}</strong>
+            <strong className="mon-card-name">{nick || entry?.label}</strong>
             <button type="button" className="chip-button dex-button" onClick={() => setDexOpen(id)}>Pokédex</button>
           </div>
-          {row[`${player}_nickname`] && <span className="status small-print">{entry?.label}</span>}
+          {nick && <span className="status small-print">{entry?.label}</span>}
           <span className="types">{types.map((t) => <TypeBadge key={t} type={t} small />)}</span>
           {stats?.legendary && <span className="small-print">★ Legendary</span>}
         </div>
       </div>
 
-      {dexOpen && <PokemonDetail id={dexOpen} onSelect={setDexOpen} onClose={() => setDexOpen(null)} />}
+      {/* Opens at the run's game generation (its type chart, typing and moves). */}
+      {dexOpen && <PokemonDetail id={dexOpen} gen={gen} onSelect={setDexOpen} onClose={() => setDexOpen(null)} />}
 
       <div className="build-pair">
       {gen >= 3 && (
@@ -211,39 +267,67 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
         </table>
       ) : <p className="status small-print">Loading stats…</p>}
 
-      <div className="build-part">
+      <div className="build-part" ref={moveRef}>
         <span className="mini-label">Moves{starting && ' · starting moves (level 1), change them freely'}</span>
         <div className="move-blocks">
           {[0, 1, 2, 3].map((i) => {
             const m = moves[i]
             if (m) {
+              const active = activeMove === i
               return (
-                <div key={i} className="move-block" style={{ '--type-color': TYPE_COLORS[m.type] }}>
-                  <strong>{displayName(m.name)}</strong>
-                  <span className="small-print">{displayName(m.type)} · {m.power ? `${m.power} ${m.category}` : 'status'}</span>
-                  <button type="button" className="move-forget" onClick={() => saveBuild({ moves: moves.filter((x) => x.id !== m.id) })} aria-label={`Forget ${displayName(m.name)}`}>×</button>
-                </div>
-              )
-            }
-            if (i === moves.length && adding) {
-              return (
-                <div key={i} className="move-block empty">
-                  <input autoFocus list={listId} placeholder={moveOptions ? 'Type a move' : 'Loading…'} aria-label="Add a move" value={moveText}
-                    disabled={!moveOptions} onChange={(e) => addMove(e.target.value)} onBlur={() => { setAdding(false); setMoveText('') }}
-                    onKeyDown={(e) => e.key === 'Escape' && e.currentTarget.blur()} />
+                <div key={i} className={['move-block filled', active && 'active', swapAt === i && 'swapping'].filter(Boolean).join(' ')} style={{ '--type-color': TYPE_COLORS[m.type] }}>
+                  <button type="button" className="move-main" aria-expanded={active} onClick={() => setActiveMove(active ? null : i)} title="Show this move">
+                    <strong>{displayName(m.name)}</strong>
+                    <span className="small-print move-meta"><CategoryIcon category={m.category} size={15} />{displayName(m.type)} · {m.power ? `${m.power} power` : 'status'}</span>
+                  </button>
+                  <span className="move-actions">
+                    <button type="button" className="move-swap" onClick={() => swap(i)} aria-label={`Swap ${displayName(m.name)} for another move`} title="Swap for another move">
+                      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 4h3.5l5 8H14M2 12h3.5L7 9.6M9 6.4 10.5 4H14M12 2l2 2-2 2M12 10l2 2-2 2" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    </button>
+                    <button type="button" className="move-forget" onClick={() => forget(i)} aria-label={`Forget ${displayName(m.name)}`} title="Forget this move">×</button>
+                  </span>
                 </div>
               )
             }
             return (
-              <button key={i} type="button" className="move-block empty" disabled={i !== moves.length} onClick={() => setAdding(true)}>
+              <button key={i} type="button" className="move-block empty" disabled={i !== moves.length} aria-expanded={i === moves.length ? movesOpen : undefined} onClick={() => { setSwapAt(null); setMovesOpen((o) => !o) }}>
                 {i === moves.length ? '+ Move' : ''}
               </button>
             )
           })}
         </div>
-        <datalist id={listId}>
-          {(moveOptions?.list ?? []).map((m) => <option key={m.id} value={displayName(m.name)}>{moveOptions.canLearn.has(m.id) ? 'learns it' : ''}</option>)}
-        </datalist>
+        {/* The clicked move's info, under all four (the clicked block is highlighted). */}
+        {activeMove !== null && moves[activeMove] && <MoveInfo move={moveOptions?.byId[moves[activeMove].id] ?? moves[activeMove]} />}
+        {movesOpen && (
+          <div className="item-picker-wrap move-picker-wrap" onKeyDown={(e) => e.key === 'Escape' && closeMoves()}>
+            {swapAt !== null && moves[swapAt] && <p className="status small-print">Pick a move to replace {displayName(moves[swapAt].name)}.</p>}
+            <div className="tabs" role="group" aria-label="Move kind">
+              {MOVE_TABS.map(([k, label]) => (
+                <button key={k} type="button" aria-pressed={moveTab === k} onClick={() => setMoveTab(k)}>
+                  {label}{moveOptions && <span className="tab-count">{moveOptions[k].length}</span>}
+                </button>
+              ))}
+            </div>
+            <input type="search" className="move-search" placeholder="Search a move or type (e.g. fire)" aria-label="Search moves" value={moveText} onChange={(e) => setMoveText(e.target.value)} />
+            {!moveOptions ? <p className="status small-print">Loading moves…</p> : tabMoves.length === 0 ? <p className="status small-print">No moves here.</p> : (
+              <ul className="move-picker">
+                {tabMoves.map(({ move, level }) => {
+                  const known = moves.some((x) => x.id === move.id)
+                  return (
+                    <li key={`${move.id}-${level ?? ''}`}>
+                      <button type="button" className="move-block" style={{ '--type-color': TYPE_COLORS[move.type] }} disabled={known} onClick={() => addMove(move)} title={move.short}>
+                        {level !== undefined && <span className="move-lv">{level === 0 ? 'Evo' : `Lv ${level}`}</span>}
+                        <strong>{displayName(move.name)}</strong>
+                        <span className="small-print move-meta"><CategoryIcon category={move.category} size={15} />{displayName(move.type)} · {move.power ? `${move.power} power` : 'status'}{move.accuracy ? ` · ${move.accuracy}%` : ''}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            <p className="status small-print">Learnsets from Gen {monGen}, move power and type from Gen {movesGen} (see ⚙ Settings). Each list skips moves already in the lists before it.</p>
+          </div>
+        )}
       </div>
 
       <div className="build-part" ref={itemRef}>

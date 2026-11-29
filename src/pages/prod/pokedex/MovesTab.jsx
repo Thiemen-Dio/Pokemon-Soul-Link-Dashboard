@@ -13,7 +13,7 @@ import { compareWays, getGames, getLearnset, getMoves, getRegionalForms, methodL
 import { gameLabel } from '../../../api/games.js'
 import { GenerationPicker, PickerRow, TypePicker } from '../../../components/Pickers.jsx'
 import MoveLearners from '../../../components/MoveLearners.jsx'
-import PokemonDetail from '../../../components/PokemonDetail.jsx'
+import PokemonDetail from './PokemonDetail.jsx'
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX']
 const CATEGORIES = {

@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { getGames } from '../../../api/pokeapiGraphql.js'
 import { gameLabel } from '../../../api/games.js'
 import { createRun } from '../../../api/soullink.js'
+import { GenFields } from './RunSettings.jsx'
 
 // [key, label, options]: first option = the randomizer's default ("Unchanged").
 const RANDOMIZER = [
@@ -30,7 +31,7 @@ const TWEAKS = [
   ['fullyEvolvedTrainers', 'Trainers fully evolved from level 30'],
 ]
 
-export default function NewRunButton() {
+export default function NewRunButton({ onCreated }) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -38,12 +39,12 @@ export default function NewRunButton() {
         <span className="new-run-plus" aria-hidden="true">+</span>
         <span><strong>New run</strong><span className="status small-print">Game, players, house rules, randomizer</span></span>
       </button>
-      {open && <RunSetup onClose={() => setOpen(false)} />}
+      {open && <RunSetup onClose={() => setOpen(false)} onCreated={onCreated} />}
     </>
   )
 }
 
-function RunSetup({ onClose }) {
+function RunSetup({ onClose, onCreated }) {
   const ref = useRef(null)
   const navigate = useNavigate()
   const [games, setGames] = useState([])
@@ -51,7 +52,8 @@ function RunSetup({ onClose }) {
   const [busy, setBusy] = useState(false)
   useEffect(() => { ref.current?.showModal() }, [])
   useEffect(() => { getGames().then(setGames).catch(() => setGames([])) }, [])
-  const [f, setF] = useState({ name: '', game: 'black-white', randomized: false, p1: 'Thiemen', p2: 'Finn', typeRule: 'primary', dupes: true, shiny: true, caps: 'hard', gifts: 'count', seed: '' })
+  // monGen / movesGen null = same as the game's generation.
+  const [f, setF] = useState({ name: '', game: 'black-white', randomized: false, p1: 'Thiemen', p2: 'Finn', typeRule: 'primary', dupes: true, shiny: true, caps: 'hard', gifts: 'count', seed: '', monGen: null, movesGen: null, sharedNames: true, bosses: true })
   const [rando, setRando] = useState(() => Object.fromEntries(RANDOMIZER.map(([k, , o]) => [k, o[0]])))
   const [tweaks, setTweaks] = useState({})
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
@@ -64,11 +66,12 @@ function RunSetup({ onClose }) {
     setError('')
     const rules = {
       no_shared_types: f.typeRule, dupes_clause: f.dupes, shiny_clause: f.shiny, level_caps: f.caps, gifts: f.gifts,
+      pokemon_gen: f.monGen ?? game.generation, moves_gen: f.movesGen ?? game.generation, separate_nicknames: !f.sharedNames, hide_bosses: !f.bosses,
       ...(f.randomized && { randomizer: { ...rando, tweaks: Object.keys(tweaks).filter((k) => tweaks[k]), settings_string: f.seed.trim() || null } }),
     }
     try {
       const run = await createRun({ name: f.name.trim(), base_game: f.game, generation: game.generation, randomized: f.randomized, player1_name: f.p1.trim() || 'Player 1', player2_name: f.p2.trim() || 'Player 2', rules })
-      navigate(`/my-runs/${encodeURIComponent(run.name)}`)
+      if (onCreated) { onCreated(run); onClose() } else navigate(`/my-runs/${encodeURIComponent(run.name)}`)
     } catch (err) {
       setBusy(false)
       // Before migration 002 the "rules" column doesn't exist yet.
@@ -92,7 +95,17 @@ function RunSetup({ onClose }) {
             <label>Player 1<input value={f.p1} onChange={(e) => set('p1', e.target.value)} /></label>
             <label>Player 2<input value={f.p2} onChange={(e) => set('p2', e.target.value)} /></label>
           </div>
-          <p className="status small-print">{game ? `Gen ${game.generation}: types and Pokémon follow that generation.` : 'Loading games…'}</p>
+          <p className="status small-print">{game ? `Gen ${game.generation}: the type chart follows the game.` : 'Loading games…'}</p>
+          {game && (
+            <div className="form-grid">
+              <GenFields monGen={f.monGen ?? game.generation} movesGen={f.movesGen ?? game.generation} onChange={(c) => setF((x) => ({ ...x, ...c }))} />
+            </div>
+          )}
+          <p className="status small-print">Randomized with updated moves or Pokémon? Pick that generation here (Leech Life: 20 power before Gen VII, 80 after). You can change it later in the run’s ⚙ Settings.</p>
+          <fieldset className="toggles">
+            <label><input type="checkbox" checked={!f.sharedNames} onChange={(e) => set('sharedNames', !e.target.checked)} /> Give each Pokémon its own nickname (off: one name per linked pair)</label>
+            <label><input type="checkbox" checked={!f.bosses} onChange={(e) => set('bosses', !e.target.checked)} /> Surprise bosses: hide who’s next until you meet them</label>
+          </fieldset>
         </section>
 
         <section className="setup-step">

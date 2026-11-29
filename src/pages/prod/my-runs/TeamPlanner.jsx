@@ -5,14 +5,14 @@ import { spriteUrl } from '../../../api/pokeapi.js'
 import { rosterTypesInGeneration } from '../../../api/pokeapiGraphql.js'
 import TypeBadge from './TypeBadge.jsx'
 import { PLAYERS, primaryType } from '../../../soullink/rules.js'
-import { catches, getMonStats } from './data.js'
+import { catches, getMonStats, nickname } from './data.js'
 import { STRATEGIES, TEAM_SLOTS, bestOverall, seededRandom, fits, isValid, randomTeam, scoreTeam, suggestItems, topTeams } from './planner.js'
 import MonCard, { useClickOutside } from './MonCard.jsx'
 import { itemLabel, itemSprite } from './items.js'
 
 const pad = (areas) => [...areas, ...Array(TEAM_SLOTS).fill(null)].slice(0, TEAM_SLOTS)
 
-export default function TeamPlanner({ run, gen, names, rows, encounters, rosterById, families, chart, onSave }) {
+export default function TeamPlanner({ run, gen, names, rows, encounters, rosterById, families, chart, onSave, settings }) {
   const alive = rows.filter((r) => (r.status === 'team' || r.status === 'box') && r.p1_pokemon_id && r.p2_pokemon_id)
   const idKey = [...new Set(alive.flatMap((r) => [r.p1_pokemon_id, r.p2_pokemon_id]))].sort((a, b) => a - b).join(',')
   const [stats, setStats] = useState({})
@@ -28,9 +28,9 @@ export default function TeamPlanner({ run, gen, names, rows, encounters, rosterB
     mons: PLAYERS.map((p) => {
       const id = r[`${p}_pokemon_id`]
       const entry = rosterById[id]
-      return { id, player: p, nickname: r[`${p}_nickname`], label: entry?.label ?? `#${id}`, types: entry ? rosterTypesInGeneration(entry, gen) : [], stats: stats[id], bst: stats[id]?.bst, ...pickBuild(r[`${p}_build`]) }
+      return { id, player: p, nickname: nickname(r, p, settings), label: entry?.label ?? `#${id}`, types: entry ? rosterTypesInGeneration(entry, gen) : [], stats: stats[id], bst: stats[id]?.bst, ...pickBuild(r[`${p}_build`]) }
     }),
-  })), [rows, rosterById, gen, stats]) // eslint-disable-line react-hooks/exhaustive-deps
+  })), [rows, rosterById, gen, stats, settings?.sharedNames]) // eslint-disable-line react-hooks/exhaustive-deps
   const byArea = Object.fromEntries(pool.map((p) => [p.area, p]))
   // Teams can be worked out with or without held items.
   const [withItems, setWithItems] = useState(true)
@@ -143,7 +143,7 @@ export default function TeamPlanner({ run, gen, names, rows, encounters, rosterB
               )}
               {pair && viewing?.area === area && (
                 <div className="planner-card">
-                  <MonCard run={run} chart={chart} row={pair.row} player={viewing.player} names={names} rosterById={rosterById} onSave={onSave} picked />
+                  <MonCard run={run} chart={chart} row={pair.row} player={viewing.player} names={names} rosterById={rosterById} onSave={onSave} picked settings={settings} />
                 </div>
               )}
               {picking === i && (

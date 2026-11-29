@@ -1,4 +1,4 @@
-// Self-check for the team planner maths. Run: node src/pages/test/planner.check.mjs
+// Self-check for the team planner maths. Run: node src/pages/prod/my-runs/planner.check.mjs
 import assert from 'node:assert/strict'
 import { STRATEGIES, bestTeam, fits, isValid, randomTeam, scoreTeam, suggestItems, topTeams } from './planner.js'
 

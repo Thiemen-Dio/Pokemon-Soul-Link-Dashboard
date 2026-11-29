@@ -20,6 +20,7 @@ const PROJECTS = [
   { id: 'pokedex', label: 'Pokédex' },
   { id: 'run', label: 'Run page' },
   { id: 'achievements', label: 'Achievements' },
+  { id: 'ideas', label: 'Ideas' },
 ]
 
 /** /test/:project — one tab per test project. */
@@ -40,6 +41,7 @@ export default function Test() {
       )}
       {project === 'run' && <TestRunPage />}
       {project === 'achievements' && <AchievementsProject />}
+      {project === 'ideas' && <Ideas />}
     </>
   )
 }
@@ -115,3 +117,26 @@ function PcBoxProject() {
   )
 }
 
+
+// Ideas for later, written down so they don't get lost. Not built yet.
+const IDEAS = [
+  { title: 'Team planner + PC box side by side', note: 'On the run page: the PC box and the team planner next to each other, so you can build the team straight from the box. Exact layout still to decide.', added: '2026-11-29' },
+]
+
+function Ideas() {
+  return (
+    <section className="dash-page">
+      <div className="page-head"><h2>Test · Ideas</h2></div>
+      <p className="status small-print">Ideas for later. Nothing here is built yet.</p>
+      <ul className="run-cards">
+        {IDEAS.map((i) => (
+          <li key={i.title} className="run-card">
+            <strong>{i.title}</strong>
+            <span>{i.note}</span>
+            <span className="status small-print">Added {i.added}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
