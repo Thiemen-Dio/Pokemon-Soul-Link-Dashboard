@@ -1,0 +1,16 @@
+{
+  // Starts the dashboard (npm run dev) in VS Code's own terminal panel when this folder opens.
+  // VS Code asks once to allow automatic tasks for this folder: choose "Allow".
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Dashboard (npm run dev)",
+      "type": "npm",
+      "script": "dev",
+      "isBackground": true,
+      "runOptions": { "runOn": "folderOpen" },
+      "presentation": { "reveal": "silent", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    }
+  ]
+}
