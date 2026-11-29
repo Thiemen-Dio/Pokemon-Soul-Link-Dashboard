@@ -8,15 +8,6 @@ import MonCard from './MonCard.jsx'
 import RunDex from './RunDex.jsx'
 import TypeBadge from './TypeBadge.jsx'
 
-// Try-out: four Pokédex icons for the Run Pokédex button (Bulbagarden Archives, loaded from there until one is picked).
-const BULBA = 'https://archives.bulbagarden.net/media/upload'
-const DEX_ICONS = [
-  { id: 'platinum', label: 'Platinum menu', src: `${BULBA}/e/ea/Menu_Icon_Pokedex_Platinum.png` },
-  { id: 'key-pink', label: 'Pokédex key item (pink)', src: `${BULBA}/7/7a/Key_Pok%C3%A9dex_f_Sprite.png` },
-  { id: 'key', label: 'Pokédex key item', src: `${BULBA}/9/9f/Key_Pok%C3%A9dex_m_Sprite.png` },
-  { id: 'rotom', label: 'Rotom Pokédex', src: `${BULBA}/9/98/Key_Rotom_Pok%C3%A9dex_Sprite.png` },
-]
-
 const VERSIONS = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions'
 const BOX_SIZE = 30
 const STATUS_TEXT = { team: 'In the party', box: 'In the PC', dead: 'Fainted', failed: 'Failed', pending: 'Waiting for partner' }
@@ -48,9 +39,9 @@ function makeViews(rows, me) {
   }
 }
 
-// Pixel icons (Diamond/Pearl Pokémon Center PC, Hisuian Poké Ball, Odd Keystone) and Gen 3-5 PC wallpapers, see public/test/CREDITS.txt.
+// Pixel icons (Diamond/Pearl Pokémon Center PC, Hisuian Poké Ball, Odd Keystone, a drawn flip Pokédex) and Gen 3-5 PC wallpapers, see public/test/CREDITS.txt.
 // ?v=7 makes browsers drop cached older versions of the PC icon.
-const ICONS = { pc: '/test/icons/pc.png?v=7', party: '/test/icons/team.png', grave: '/test/icons/grave.png' }
+const ICONS = { pc: '/test/icons/pc.png?v=7', party: '/test/icons/team.png', grave: '/test/icons/grave.png', dex: '/test/icons/pokedex.svg' }
 const WALLPAPERS = {
   box: ['forest_e', 'savanna_e', 'river_e', 'sky_e', 'beach_e', 'seafloor_e', 'desert_e', 'snow_e', 'forest_dppt', 'river_dppt', 'sky_dppt', 'dp_backyard'],
   party: ['pokecenter_rs', 'pokecenter_e', 'pokecenter_frlg', 'pokecenter_dppt', 'pokecenter_bw', 'monochrome_bw1', 'polka_dot_e'],
@@ -61,9 +52,6 @@ const randomWall = (view) => { const list = WALLPAPERS[view]; return `/test/wall
 
 export default function PcBox({ run, rows, rosterById, names, chart, onSave, encounters, families }) {
   const [dexOpen, setDexOpen] = useState(false)
-  const [dexIcon, setDexIconState] = useState(() => { try { return localStorage.getItem('test-dex-icon') ?? 'platinum' } catch { return 'platinum' } })
-  const setDexIcon = (id) => { setDexIconState(id); try { localStorage.setItem('test-dex-icon', id) } catch { /* not remembered */ } }
-  const dexSrc = DEX_ICONS.find((i) => i.id === dexIcon)?.src ?? DEX_ICONS[0].src
   const [me, setMeState] = useState(() => { try { return localStorage.getItem('test-box-player') ?? 'p1' } catch { return 'p1' } })
   const setMe = (p) => { setMeState(p); setPicked(null); try { localStorage.setItem('test-box-player', p) } catch { /* not remembered */ } }
   const partner = me === 'p1' ? 'p2' : 'p1'
@@ -78,7 +66,8 @@ export default function PcBox({ run, rows, rosterById, names, chart, onSave, enc
   const box = boxes[Math.min(boxAt, boxes.length - 1)]
   const go = (step) => { setBoxAt((boxAt + step + boxes.length) % boxes.length); setHover(null) }
   // PC, Pokéball and grave buttons switch view; pressing Pokéball or grave again goes back to the boxes.
-  const show = (v) => { setView(view === v ? 'box' : v); setBoxAt(0); setHover(null) }
+  // Any other button closes the Pokédex.
+  const show = (v) => { setView(view === v ? 'box' : v); setBoxAt(0); setHover(null); setDexOpen(false) }
   const shown = rows.find((r) => r.area === (hover ?? picked))
   const sel = rows.find((r) => r.area === picked)
   const nameOf = (r, p) => r[`${p}_nickname`] || rosterById[r[`${p}_pokemon_id`]]?.label || '—'
@@ -136,7 +125,7 @@ export default function PcBox({ run, rows, rosterById, names, chart, onSave, enc
               <img src={ICONS.grave} alt="" width="48" height="48" />
             </button>
             <button type="button" className="pc-view pc-dex" aria-pressed={dexOpen} onClick={() => setDexOpen((o) => !o)} title="Run Pokédex: everything caught, whole evolution lines count">
-              <img src={dexSrc} alt="" width="48" height="48" />
+              <img src={ICONS.dex} alt="" width="48" height="48" />
             </button>
           </div>
           <ul className={box.slots === 6 ? 'pc-grid party' : 'pc-grid'}>{/* every box has the same size */}
@@ -158,27 +147,19 @@ export default function PcBox({ run, rows, rosterById, names, chart, onSave, enc
         </div>
       </div>
 
-      <div className="dex-icon-tryout" role="group" aria-label="Pokédex icon (try-out)">
-        <span className="small-print">Pokédex icon, pick one:</span>
-        {DEX_ICONS.map((i) => (
-          <button key={i.id} type="button" aria-pressed={dexIcon === i.id} onClick={() => setDexIcon(i.id)} title={i.label}>
-            <img src={i.src} alt="" width="40" height="40" /><span className="small-print">{i.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {dexOpen && (
-        <div className="dash-card pc-dex-panel">
-          <h3>Run Pokédex</h3>
-          <RunDex encounters={encounters ?? []} rosterById={rosterById} families={families ?? {}} />
-        </div>
-      )}
-
       {sel && (
         <div className="pair-cards">
           {[me, partner].map((p) => (
             <MonCard key={p} run={run} chart={chart} row={sel} player={p} names={names} rosterById={rosterById} onSave={onSave} picked={p === me} />
           ))}
+        </div>
+      )}
+
+      {/* Under the box, or under the two cards when a Pokémon is open. */}
+      {dexOpen && (
+        <div className="dash-card pc-dex-panel">
+          <h3>Run Pokédex</h3>
+          <RunDex encounters={encounters ?? []} rosterById={rosterById} families={families ?? {}} />
         </div>
       )}
     </>

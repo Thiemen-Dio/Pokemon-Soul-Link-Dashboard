@@ -1048,20 +1048,20 @@ function Players({ encounters, rosterById, gen, names }) {
 
 // ---- Share summary ----
 
-// Openers and mood lines for the share text; "Another one" cycles through them. Casual on purpose: it's for group chats.
+// Openers and mood lines for the share text; "Another one" cycles through them. Relaxed, like a message to friends.
 const OPENERS = [
-  (n, g) => `${g} soul link update 🔗 ${n.p1} x ${n.p2}`,
-  (n, g) => `${n.p1} & ${n.p2} vs ${g} 🔗 one dies, both die. no take-backs`,
-  (n, g) => `🔗 two trainers, one shared braincell. ${g} check-in:`,
-  (n, g) => `pov: ${n.p1} and ${n.p2} are chained together in ${g} 🔗`,
+  (n, g) => `🔗 ${g} Soul Link update (${n.p1} & ${n.p2})`,
+  (n, g) => `🔗 ${n.p1} and ${n.p2} in ${g}: if one Pokémon goes down, its partner goes with it.`,
+  (n, g) => `🔗 Quick update on our ${g} Soul Link:`,
+  (n, g) => `🔗 Still alive in ${g}. Mostly. (${n.p1} & ${n.p2})`,
 ]
 function moodLine(dead, used) {
-  if (used === 0) return 'just started. nobody’s died. yet 👀'
-  if (dead === 0) return '0 deaths. we’re actually goated 😤'
-  if (dead === 1) return '1 pair down. it’s fine. we’re fine 🙂'
-  if (dead <= 3) return `${dead} pairs down. lowkey stressing 😬`
-  if (dead <= 6) return `${dead} pairs gone. the graveyard is packed fr 🪦`
-  return `${dead} pairs gone. this run is cooked 💀`
+  if (used === 0) return 'Just getting started, nobody lost yet.'
+  if (dead === 0) return 'No losses so far. Not getting cocky. 😎'
+  if (dead === 1) return 'One pair down. We’ll be fine.'
+  if (dead <= 3) return `${dead} pairs down. Getting a bit tense. 😬`
+  if (dead <= 6) return `${dead} pairs gone. The graveyard is filling up. 🪦`
+  return `${dead} pairs gone. This one is hanging by a thread. 💀`
 }
 
 function ShareSummary({ run, rows, team, rosterById, names, settings }) {
@@ -1072,15 +1072,15 @@ function ShareSummary({ run, rows, team, rosterById, names, settings }) {
   const caught = rows.filter((r) => r.p1_pokemon_id && r.p2_pokemon_id).length
   const name = (r) => pairName(r, rosterById, settings)
   const lastLoss = dead.at(-1)
-  const status = run.status === 'won' ? '🏆 WE BEAT IT. no notes.' : run.status === 'lost' ? '💀 it’s over. we had a good run (we did not)' : null
+  const status = run.status === 'won' ? '🏆 We beat it!' : run.status === 'lost' ? '💀 Run over. It was fun while it lasted.' : null
   const text = [
     OPENERS[take % OPENERS.length](names, run.name),
     '',
     status,
     `📍 ${used}/${rows.length} areas · ${caught} pairs caught`,
     moodLine(dead.length, used),
-    team.length ? `⚔️ squad: ${team.map(name).join(', ')}` : '⚔️ no squad yet, still catching',
-    lastLoss && `🕊️ rip ${name(lastLoss)}${lastLoss.died_at ? ` (${lastLoss.died_at})` : ''}, gone too soon`,
+    team.length ? `⚔️ Team: ${team.map(name).join(', ')}` : '⚔️ No team yet, still catching.',
+    lastLoss && `🕊️ RIP ${name(lastLoss)}${lastLoss.died_at ? ` (${lastLoss.died_at})` : ''}`,
   ].filter((l) => l !== null && l !== undefined && l !== false).join('\n')
 
   async function copy() {

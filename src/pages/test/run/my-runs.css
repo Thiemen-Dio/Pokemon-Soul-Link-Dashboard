@@ -539,6 +539,7 @@ button.move-block.empty:hover:not(:disabled) { border-color: var(--accent); colo
 .move-actions .move-forget { position: static; }
 .move-swap { display: grid; place-items: center; width: 1.3rem; height: 1.3rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .move-swap:hover { background: var(--track); color: var(--accent); }
-.move-block.active { grid-column: 1 / -1; }
+.move-block.active { outline: 2px solid var(--type-color); outline-offset: 1px; box-shadow: 0 4px 14px -6px var(--type-color); }
 .move-block.swapping { outline: 2px dashed var(--accent); outline-offset: -2px; }
-.move-info { display: grid; gap: 0.2rem; padding-top: 0.35rem; margin-top: 0.2rem; border-top: 1px solid color-mix(in srgb, var(--type-color) 35%, transparent); }
+.move-info { display: grid; gap: 0.2rem; margin-top: 0.5rem; padding: 0.55rem 0.75rem; border-radius: 10px; border-left: 5px solid var(--type-color); background: color-mix(in srgb, var(--type-color) 10%, var(--field)); }
+.move-info strong { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }

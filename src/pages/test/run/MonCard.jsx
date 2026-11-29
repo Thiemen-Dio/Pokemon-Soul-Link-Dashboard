@@ -65,7 +65,8 @@ const toSaved = (m) => ({ id: m.id, name: m.name, type: m.type, power: m.power, 
 /** A filled move slot, opened: what the move does. */
 function MoveInfo({ move }) {
   return (
-    <div className="move-info">
+    <div className="move-info" style={{ '--type-color': TYPE_COLORS[move.type] }}>
+      <strong>{displayName(move.name)} <span className="small-print move-meta"><CategoryIcon category={move.category} size={15} />{displayName(move.type)} · {move.power ? `${move.power} power` : 'status'}</span></strong>
       <span className="small-print">
         {move.accuracy ? `${move.accuracy}% accuracy` : 'Never misses'}{move.pp ? ` · ${move.pp} PP` : ''}{move.priority ? ` · priority ${move.priority > 0 ? '+' : ''}${move.priority}` : ''}
       </span>
@@ -130,6 +131,19 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
   const moveRef = useRef(null)
   const closeMoves = useMemo(() => () => { setMovesOpen(false); setSwapAt(null); setActiveMove(null) }, [])
   useClickOutside(moveRef, closeMoves, movesOpen)
+  // A click anywhere else closes the move info, and cancels a swap (with its picker).
+  // Clicks on a move's own buttons, the info box and (while swapping) the picker are handled there.
+  useEffect(() => {
+    if (activeMove === null && swapAt === null) return
+    const down = (e) => {
+      if (e.target.closest?.('.move-block.filled, .move-info')) return
+      if (swapAt !== null && e.target.closest?.('.move-picker-wrap')) return
+      setActiveMove(null)
+      if (swapAt !== null) { setSwapAt(null); setMovesOpen(false) }
+    }
+    document.addEventListener('pointerdown', down)
+    return () => document.removeEventListener('pointerdown', down)
+  }, [activeMove, swapAt])
   const [itemsOpen, setItemsOpen] = useState(false)
   const itemRef = useRef(null)
   const closeItems = useMemo(() => () => setItemsOpen(false), [])
@@ -272,7 +286,6 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
                     </button>
                     <button type="button" className="move-forget" onClick={() => forget(i)} aria-label={`Forget ${displayName(m.name)}`} title="Forget this move">×</button>
                   </span>
-                  {active && <MoveInfo move={moveOptions?.byId[m.id] ?? m} />}
                 </div>
               )
             }
@@ -283,8 +296,10 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
             )
           })}
         </div>
+        {/* The clicked move's info, under all four (the clicked block is highlighted). */}
+        {activeMove !== null && moves[activeMove] && <MoveInfo move={moveOptions?.byId[moves[activeMove].id] ?? moves[activeMove]} />}
         {movesOpen && (
-          <div className="item-picker-wrap" onKeyDown={(e) => e.key === 'Escape' && closeMoves()}>
+          <div className="item-picker-wrap move-picker-wrap" onKeyDown={(e) => e.key === 'Escape' && closeMoves()}>
             {swapAt !== null && moves[swapAt] && <p className="status small-print">Pick a move to replace {displayName(moves[swapAt].name)}.</p>}
             <div className="tabs" role="group" aria-label="Move kind">
               {MOVE_TABS.map(([k, label]) => (

@@ -32,9 +32,6 @@ const count = (times, goal) => { const t = byTime(times); return { have: t.lengt
 const flag = (ok, at = null) => ({ have: ok ? 1 : 0, goal: 1, at: ok ? at : null })
 /** count() for caught Pokémon, plus who earned it (Pokémon ids, oldest first) for the "earned by" sprites. */
 const catchCount = (mons, goal) => ({ ...count(mons.map((m) => m.at), goal), mons: [...mons].sort((a, b) => (a.at ?? '').localeCompare(b.at ?? '')).map((m) => m.id) })
-const hour = (iso) => new Date(iso).getHours()
-const day = (iso) => new Date(iso).toDateString()
-const DAY_MS = 86400000
 
 /** Everything one run's achievements need. stats: { [pokemonId]: { bst, legendary } } (may be partial). */
 export function runContext({ run, encounters, rosterById, families, stats = {} }) {
@@ -92,8 +89,6 @@ export const RUN_ACHIEVEMENTS = [
     check: (c) => count(c.encounters.filter((e) => e.status === 'skipped').map((e) => e.updated_at), 3) },
   { id: 'champions', cat: 'adventure', tier: 'platinum', name: 'Champions', desc: 'Beat the run', icon: { item: 'master-ball' },
     check: (c) => flag(c.run.status === 'won', c.run.updated_at) },
-  { id: 'speedlink', cat: 'adventure', tier: 'gold', hidden: true, name: 'Speedlink', desc: 'Beat a run within 3 weeks of starting it', icon: { item: 'quick-ball' },
-    check: (c) => flag(c.run.status === 'won' && new Date(c.run.updated_at) - new Date(c.run.created_at) < 21 * DAY_MS, c.run.updated_at) },
 
   // Collection
   { id: 'full-squad', cat: 'collection', tier: 'bronze', name: 'Full squad', desc: 'Have 6 pairs on the team', icon: { item: 'premier-ball' },
@@ -148,8 +143,6 @@ export const RUN_ACHIEVEMENTS = [
     check: (c) => flag(c.run.status === 'won' && c.encounters.some((e) => e.area === 'Starter' && (e.status === 'team' || e.status === 'box')), c.run.updated_at) },
   { id: 'flawless', cat: 'survival', tier: 'platinum', name: 'Nearly flawless', desc: 'Beat the run with 2 or fewer deaths', icon: { item: 'max-revive' },
     check: (c) => flag(c.run.status === 'won' && c.dead.length <= 2, c.run.updated_at) },
-  { id: 'bad-day', cat: 'survival', tier: 'bronze', hidden: true, name: 'Bad day', desc: 'Lose 3 pairs on the same day', icon: { item: 'black-sludge' },
-    check: (c) => { const days = {}; for (const e of c.dead) (days[day(e.updated_at)] ??= []).push(e.updated_at); const worst = Object.values(days).sort((a, b) => b.length - a.length)[0] ?? []; return count(worst, 3) } },
 
   // Team building (the cards' builds)
   { id: 'movesets', cat: 'teamwork', tier: 'silver', name: 'Moveset master', desc: 'Every team Pokémon has 4 moves saved', icon: { item: 'pp-max' },
@@ -166,8 +159,6 @@ export const RUN_ACHIEVEMENTS = [
     check: (c) => count(c.pairs.filter((e) => e.p1_nickname || e.p2_nickname).map((e) => e.updated_at), 10) },
 
   // Secrets
-  { id: 'night-owl', cat: 'secret', tier: 'bronze', hidden: true, name: 'Night owl', desc: 'Log a catch between 1 and 5 at night', icon: { item: 'dusk-ball' },
-    check: (c) => count(c.encounters.filter((e) => e.created_at && hour(e.created_at) >= 1 && hour(e.created_at) < 5).map((e) => e.created_at), 1) },
   { id: 'joey', cat: 'secret', tier: 'bronze', hidden: true, name: 'Top percentage', desc: 'Catch a Rattata', icon: { mon: 19 }, check: (c) => catchCount(caughtDex(c, 19), 1) },
   { id: 'splash', cat: 'secret', tier: 'bronze', hidden: true, name: 'Splash!', desc: 'Catch a Magikarp', icon: { mon: 129 }, check: (c) => catchCount(caughtDex(c, 129), 1) },
   { id: 'ditto', cat: 'secret', tier: 'bronze', hidden: true, name: 'Identity crisis', desc: 'Catch a Ditto', icon: { mon: 132 }, check: (c) => catchCount(caughtDex(c, 132), 1) },
@@ -227,12 +218,6 @@ export const ALL_ACHIEVEMENTS = [
     check: (a) => count(a.runs.filter((r) => r.status === 'won').map((r) => r.updated_at), 3) },
   { id: 'comeback', cat: 'career', tier: 'silver', name: 'Comeback kids', desc: 'Beat a run after losing one', icon: { item: 'max-elixir' },
     check: (a) => { const lost = byTime(a.runs.filter((r) => r.status === 'lost').map((r) => r.updated_at))[0]; return count(a.runs.filter((r) => r.status === 'won' && lost && r.created_at > lost).map((r) => r.updated_at), 1) } },
-  { id: 'bounce', cat: 'career', tier: 'bronze', hidden: true, name: 'Back on the horse', desc: 'Start a new run within 2 days of losing one', icon: { item: 'super-repel' },
-    check: (a) => count(a.runs.filter((r) => a.runs.some((l) => l.status === 'lost' && r.created_at > l.updated_at && new Date(r.created_at) - new Date(l.updated_at) < 2 * DAY_MS)).map((r) => r.created_at), 1) },
-  { id: 'marathon', cat: 'career', tier: 'silver', name: 'Marathon session', desc: 'Log 15 areas on one day', icon: { item: 'exp-share' },
-    check: (a) => { const days = {}; for (const e of a.ctxs.flatMap((c) => c.encounters)) if (e.created_at) (days[day(e.created_at)] ??= []).push(e.created_at); return count(Object.values(days).sort((x, y) => y.length - x.length)[0] ?? [], 15) } },
-  { id: 'weekend', cat: 'career', tier: 'bronze', name: 'Weekend warriors', desc: 'Log 25 areas on Saturdays and Sundays', icon: { item: 'amulet-coin' },
-    check: (a) => count(a.ctxs.flatMap((c) => c.encounters).filter((e) => e.created_at && [0, 6].includes(new Date(e.created_at).getDay())).map((e) => e.created_at), 25) },
 ]
 
 function firstRunPer(runs, key, goal) {

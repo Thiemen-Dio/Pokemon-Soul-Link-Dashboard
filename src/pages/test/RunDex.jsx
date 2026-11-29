@@ -1,4 +1,4 @@
-// Run Pokédex for the PC box: every species of every generation, caught ones and their whole evolution lines marked.
+// Run Pokédex for the PC box (opened with the Pokédex button next to the graveyard): every species of every generation, caught ones and their whole evolution lines marked.
 import { spriteUrl } from '../../api/pokeapi.js'
 import { catches } from './data.js'
 

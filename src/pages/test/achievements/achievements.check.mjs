@@ -15,13 +15,11 @@ const res = Object.fromEntries(a.evaluate(a.RUN_ACHIEVEMENTS, ctx).map((r) => [r
 assert.equal(res['first-pair'].done, true)
 assert.equal(res['first-pair'].at, '2026-11-01T11:00:00Z')
 assert.equal(res.champions.done, true)
-assert.equal(res.speedlink.done, true) // 9 days
 assert.equal(res['ride-or-die'].done, true)
 assert.equal(res.flawless.done, true) // 1 death
 assert.equal(res['twin-souls'].done, true) // both caught a Caterpie on Starter
 assert.equal(res.joey.done, true)
 assert.equal(res.splash.done, true)
-assert.equal(res['night-owl'].done, true) // 03:00 local
 assert.equal(res['class-bug-catcher'].have, 3)
 assert.equal(res['first-blood'].done, true)
 assert.equal(res.collector.done, false)
