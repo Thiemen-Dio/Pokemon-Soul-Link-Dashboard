@@ -1,12 +1,13 @@
 // Test playground: try new ideas here before they go to prod (src/pages/prod).
 // Same database as prod: anything that saves here (a card's moves, item, evolving) changes the real runs.
 // Each project is its own tab and is released to prod on its own:
-//   PC box (PcBox.jsx + MonCard.jsx) · Pokédex (pokedex/) · Run page (run/) · Achievements (achievements/).
+//   PC box (PcBox.jsx + MonCard.jsx) · Pokédex (pokedex/) · Run page (run/) · Achievements (achievements/) · Hall of Fame (hall/).
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Navigate, useParams } from 'react-router-dom'
 import PokedexProject from './pokedex/PokemonTab.jsx'
 import { TestRunPage } from './run/MyRuns.jsx'
 import AchievementsProject from './achievements/AchievementsProject.jsx'
+import HallOfFame from './hall/HallOfFame.jsx'
 import { chartForGeneration, getTypeData } from '../../api/pokeapi.js'
 import { getEvolutionFamilies, getTypeRoster } from '../../api/pokeapiGraphql.js'
 import { getEncounters, getRuns, saveEncounter } from '../../api/soullink.js'
@@ -20,6 +21,7 @@ const PROJECTS = [
   { id: 'pokedex', label: 'Pokédex' },
   { id: 'run', label: 'Run page' },
   { id: 'achievements', label: 'Achievements' },
+  { id: 'hall', label: 'Hall of Fame' },
   { id: 'ideas', label: 'Ideas' },
 ]
 
@@ -41,6 +43,7 @@ export default function Test() {
       )}
       {project === 'run' && <TestRunPage />}
       {project === 'achievements' && <AchievementsProject />}
+      {project === 'hall' && <HallOfFame />}
       {project === 'ideas' && <Ideas />}
     </>
   )
