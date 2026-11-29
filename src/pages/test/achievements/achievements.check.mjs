@@ -38,3 +38,11 @@ const meta = a.withMeta([{ id: 'x', done: true, at: '2026-01-01', tier: 'bronze'
 assert.equal(meta.find((m) => m.id === 'meta-half').done, true) // 1 of 2 possible
 assert.equal(meta.find((m) => m.id === 'meta-all').done, false)
 console.log('meta checks passed')
+// Saved unlocks stay unlocked with their first date; only new unlocks get saved.
+const list = a.evaluate(a.RUN_ACHIEVEMENTS, ctx)
+const { merged, fresh } = a.keepUnlocked(list, { collector: '2026-10-01T00:00:00Z', 'first-pair': '2026-10-02T00:00:00Z' }, 'r')
+assert.equal(merged.find((m) => m.id === 'collector').done, true) // only 3 pairs now, but unlocked before
+assert.equal(merged.find((m) => m.id === 'collector').at, '2026-10-01T00:00:00Z')
+assert.ok(!fresh.some((f) => f.achievement_id === 'first-pair' || f.achievement_id === 'collector'))
+assert.deepEqual(fresh.find((f) => f.achievement_id === 'champions'), { scope: 'r', achievement_id: 'champions', unlocked_at: run.updated_at })
+console.log('unlock checks passed')

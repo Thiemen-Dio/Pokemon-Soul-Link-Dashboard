@@ -236,6 +236,16 @@ export function evaluate(list, ctx) {
   })
 }
 
+/**
+ * Unlocks saved online ({ [id]: unlockedAt }) stay unlocked with their first date, even when the run data
+ * changes later (a team member dies, an area is edited). Returns the merged list and the new rows to save.
+ */
+export function keepUnlocked(results, saved = {}, scope) {
+  const merged = results.map((r) => (saved[r.id] ? { ...r, done: true, progress: 1, have: Math.max(r.have, r.goal), at: saved[r.id] } : r))
+  const fresh = results.filter((r) => r.done && !saved[r.id]).map((r) => ({ scope, achievement_id: r.id, unlocked_at: r.at ?? new Date().toISOString() }))
+  return { merged, fresh }
+}
+
 /** Score and Trainer Card rank (the card's colour goes up with stars in the games). */
 export function score(results) {
   const points = results.filter((r) => r.done).reduce((s, r) => s + TIERS[r.tier].points, 0)

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { chartForGeneration, defensiveMatchups, displayName, getTypeData, spriteUrl, TYPE_COLORS } from '../../../api/pokeapi.js'
 import { getEvolutionFamilies, getGames, getLearnset, getMoves, getTypeRoster, rosterTypesInGeneration } from '../../../api/pokeapiGraphql.js'
-import { getEncounters, getRuns, saveEncounter, subscribeToRun } from '../../../api/soullink.js'
+import { getEncounters, getRandomizerLogs, getRuns, saveEncounter, saveRandomizerLog, subscribeToLogs, subscribeToRun } from '../../../api/soullink.js'
 import { gameLabel } from '../../../api/games.js'
 import TypeBadge from './TypeBadge.jsx'
 import { Run } from './RunLog.jsx'
@@ -325,6 +325,8 @@ export function TestRunPage() {
   )
 }
 
+const readLocalLog = (runId) => { try { return JSON.parse(localStorage.getItem(`dash-randolog-${runId}`) ?? localStorage.getItem(`test-randolog-${runId}`)) } catch { return null } }
+
 // Bosses beaten, per run in this browser. shortcut: not shared between players, store on the run when it matters.
 const readBeaten = (runId) => { try { return Number(localStorage.getItem(`dash-beaten-${runId}`) ?? localStorage.getItem(`test-beaten-${runId}`)) || 0 } catch { return 0 } }
 
@@ -338,12 +340,24 @@ function RunLab({ run, encounters, setEncounters, roster, rosterById, families, 
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [beaten, setBeatenState] = useState(() => readBeaten(run.id))
   const setBeaten = (n) => { setBeatenState(n); try { localStorage.setItem(`dash-beaten-${run.id}`, String(n)) } catch { /* not remembered */ } }
-  // Uploaded randomizer log, per run in this browser. shortcut: not shared with the other player, move to the run row when it matters.
-  const logKey = `dash-randolog-${run.id}`
-  const [log, setLogState] = useState(() => { try { return JSON.parse(localStorage.getItem(logKey) ?? localStorage.getItem(`test-randolog-${run.id}`)) } catch { return null } })
-  const setLog = (l) => {
-    setLogState(l)
-    try { if (l) localStorage.setItem(logKey, JSON.stringify(l)); else localStorage.removeItem(logKey) } catch { /* kept until reload */ }
+  // Each player's randomizer log, saved online (randomizer_logs). Every player sees their own game's list.
+  const [online, setOnline] = useState(null) // null while loading
+  const logs = online ?? {}
+  // A log uploaded before logs were saved online still sits in this browser: moved online once "I am" is set.
+  // shortcut: the browser copy stays because prod still reads it; delete readLocalLog when this goes to prod.
+  const [localLog] = useState(() => readLocalLog(run.id))
+  const loadLogs = useCallback(() => getRandomizerLogs(run.id).then(setOnline).catch((e) => onError(`Couldn’t load the randomizer logs: ${e.message}`)), [run.id, onError])
+  useEffect(() => { loadLogs(); return subscribeToLogs(run.id, loadLogs) }, [run.id, loadLogs])
+  useEffect(() => {
+    if (me && localLog && online && !online[me]) saveRandomizerLog(run.id, me, localLog).then(loadLogs).catch(() => { /* stays local, tried again next visit */ })
+  }, [run.id, me, localLog, online, loadLogs])
+  // The page's own log (route finder, evolution watch, area list): mine, else my partner's.
+  const log = (me && logs[me]) || logs.p1 || logs.p2 || localLog || null
+  // Pick lists per player: their own log only (an old browser-only log still counts for both).
+  const ownLogs = logs.p1 || logs.p2 ? { p1: logs.p1, p2: logs.p2 } : { p1: localLog, p2: localLog }
+  const setLog = async (l) => {
+    await saveRandomizerLog(run.id, me, l)
+    setOnline((x) => ({ ...x, [me]: l ?? undefined }))
   }
   // Games without a built-in area list (e.g. Ultra Sun / Ultra Moon) take their areas from the log.
   const areasFromLog = useMemo(() => (log ? logAreas(log.sets) : []), [log])
@@ -368,7 +382,7 @@ function RunLab({ run, encounters, setEncounters, roster, rosterById, families, 
 
   return (
     <>
-      {settingsOpen && <RunSettings run={run} rows={rows} log={log} setLog={setLog} onRunChange={onRunChange} onClose={() => setSettingsOpen(false)} me={me} setMe={setMe} />}
+      {settingsOpen && <RunSettings run={run} rows={rows} logs={logs} setLog={setLog} onRunChange={onRunChange} onClose={() => setSettingsOpen(false)} me={me} setMe={setMe} />}
       <Category id="cat-now" title={run.name} note={`${gameLabel(run.base_game)} · Pokémon Gen ${gen} · moves Gen ${settings.movesGen}${run.randomized ? ' · Randomized' : ''} · ${names.p1} & ${names.p2}${me ? ` · you are ${names[me]}` : ''}`}
         action={<button type="button" className="chip-button" onClick={() => setSettingsOpen(true)}>⚙ Settings</button>}>
         <NextUp {...props} beaten={beaten} />
@@ -380,8 +394,13 @@ function RunLab({ run, encounters, setEncounters, roster, rosterById, families, 
           <div className="soullink">
             <Run
               run={run} encounters={encounters} setEncounters={setEncounters} roster={roster} families={families} onError={onError} onRunChange={onRunChange}
-              compact logAreas={areasFromLog} layout="b" log={log} settings={settings} me={me} onRefresh={onRefresh}
-              renderNext={(row, save) => <NextEncounters {...props} row={row} save={save} />}
+              compact logAreas={areasFromLog} layout="b" logs={ownLogs} settings={settings} me={me} onRefresh={onRefresh}
+              renderNext={(row, save) => {
+                // With logs: one list per player still to pick, from their own game. Without: one shared list.
+                const open = PLAYERS.filter((p) => !row[`${p}_pokemon_id`] && (!me || p === me))
+                if (!ownLogs.p1 && !ownLogs.p2) return <NextEncounters {...props} row={row} save={save} />
+                return open.map((p) => <NextEncounters key={p} {...props} log={ownLogs[p] ?? null} only={p} row={row} save={save} />)
+              }}
             />
           </div>
         </details>
@@ -641,14 +660,14 @@ function RouteFinder({ run, gen, rows, encounters, roster, rosterById, families,
 // ---- Next encounter (inside the run log) ----
 
 /** Under the open area: tap what you caught. Known routes list their Pokémon; randomized ones without a log get a search. */
-function NextEncounters({ run, gen, row, save, roster, rosterById, families, encounters, names, log, layout, me }) {
+function NextEncounters({ run, gen, row, save, roster, rosterById, families, encounters, names, log, layout, me, only }) {
   const state = useAreaMons(run, row.area, roster, log)
   const known = !run.randomized || state.source === 'log'
   const [searching, setSearching] = useState(false)
   const [q, setQ] = useState('')
   const [time, setTime] = useState('all')
-  // Known player: only their own pick button (the partner fills in theirs).
-  const free = PLAYERS.filter((p) => !row[`${p}_pokemon_id`] && (!me || p === me))
+  // Known player: only their own pick button (the partner fills in theirs). `only`: this list is one player's game.
+  const free = PLAYERS.filter((p) => !row[`${p}_pokemon_id`] && (!me || p === me) && (!only || p === only))
   if (free.length === 0) return null
 
   const search = !known || searching
@@ -667,7 +686,7 @@ function NextEncounters({ run, gen, row, save, roster, rosterById, families, enc
   return (
     <div className="next-encounters">
       <div className="toolbar">
-        <strong>{search ? `Which Pokémon did you find on ${row.area}?` : `Can appear on ${row.area}`}</strong>
+        <strong>{search ? `Which Pokémon did ${only ? names[only] : 'you'} find on ${row.area}?` : `Can appear on ${row.area}${only ? ` in ${names[only]}’s game` : ''}`}</strong>
         {(search || chips) && <input type="search" placeholder={chips ? 'Type what you met' : 'Search a Pokémon'} aria-label="Search a Pokémon" value={q} onChange={(e) => setQ(e.target.value)} />}
         {chips && hasTime && (
           <div className="tabs" role="group" aria-label="Time of day">
@@ -679,8 +698,8 @@ function NextEncounters({ run, gen, row, save, roster, rosterById, families, enc
         {chips && <span className="status small-print">{list.length} of {state.mons.length}</span>}
         {known && <button type="button" className="chip-button" onClick={() => setSearching((s) => !s)}>{searching ? 'Back to the route list' : 'Not listed? Search all'}</button>}
       </div>
-      {!known && <p className="status small-print">Randomized run: search what you found. Upload the randomizer log in ⚙ Settings to see each route’s real Pokémon here.</p>}
-      {!search && state.source === 'log' && <p className="status small-print">From your randomizer log, so only your game. Enter what you each caught in the area above, or use “Search all”.</p>}
+      {!known && <p className="status small-print">Randomized run: search what you found. {only ? `${names[only]} can upload their` : 'Upload the'} randomizer log in ⚙ Settings to see each route’s real Pokémon here.</p>}
+      {!search && state.source === 'log' && !only && <p className="status small-print">From your randomizer log, so only your game. Enter what you each caught in the area above, or use “Search all”.</p>}
       {!search && state.status === 'loading' && <p className="status">Loading encounters…</p>}
       {!search && state.status === 'error' && <p className="status error">{state.message}</p>}
       {!search && state.status === 'ready' && list.length === 0 && <p className="status">No list for this area. Use “Search all”.</p>}
@@ -689,7 +708,7 @@ function NextEncounters({ run, gen, row, save, roster, rosterById, families, enc
           const entry = rosterById[m.id]
           const dupe = used.get(familyOf(entry?.dex ?? m.dex ?? m.id))
           const name = entry?.label ?? (m.name ? displayName(m.name) : `#${m.id}`)
-          const pickable = search || state.source !== 'log'
+          const pickable = search || state.source !== 'log' || !!only
           // C: a small chip; types, table and dupe details in the hover text.
           if (layout === 'b' || layout === 'c') return (
             <li key={m.id} className={dupe ? 'mon-chip is-dupe' : 'mon-chip'}
