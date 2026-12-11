@@ -92,7 +92,7 @@ const ENCOUNTER_FILTERS = {
  * compact: rows fold to one line, only the next area (or the one clicked) is open,
  * with renderNext(row, save) shown under it. Used by the dashboard run page.
  */
-export function Run({ run, encounters, setEncounters, roster, families, onError, onRunChange, compact, renderNext, logAreas, layout, log, settings, me, onRefresh }) {
+export function Run({ run, encounters, setEncounters, roster, families, onError, onRunChange, compact, renderNext, logAreas, layout, logs, settings, me, onRefresh }) {
   // Typing follows the run's Pokémon generation; which Pokémon exist follows the game.
   const gen = settings?.monGen ?? run.generation
   const names = { p1: run.player1_name, p2: run.player2_name }
@@ -173,7 +173,7 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
       names={names}
       gen={gen}
       options={options}
-      possible={log ? logEncounters(row.area, log.sets, options) : []}
+      possible={Object.fromEntries(PLAYERS.map((p) => [p, logs?.[p] ? logEncounters(row.area, logs[p].sets, options) : []]))}
       rosterById={rosterById}
       families={families}
       encounters={encounters}
@@ -347,7 +347,7 @@ function AreaRow({ row, names, gen, options, possible, rosterById, families, enc
           row={row}
           gen={gen}
           options={options}
-          possible={possible}
+          possible={possible[p]}
           rosterById={rosterById}
           families={families}
           encounters={encounters}
@@ -393,7 +393,7 @@ function Slot({ player, names, row, gen, options, possible = [], rosterById, fam
   const [nickname, setNickname] = useState(row[nickKey] ?? '')
   const [problem, setProblem] = useState('')
   const editing = useRef(false)
-  // With a log: the dropdown lists only this area's Pokémon, then "Other…" for the full list.
+  // With this player's log: the dropdown lists only this area's Pokémon in their game, then "Other…" for the full list.
   const [other, setOther] = useState(false)
   const short = possible.length > 0 && !other
 

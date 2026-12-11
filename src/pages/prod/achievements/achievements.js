@@ -1,4 +1,4 @@
-// Achievements: every achievement worked out from the run data (nothing stored).
+// Achievements: every achievement worked out from the run data; unlocks are kept online (keepUnlocked).
 // Ideas from Steam (rarity, hidden ones, unlock dates), PlayStation trophies (tiers, points),
 // Black 2/White 2's Medal Rally (categories) and the Trainer Card (rank colours by score).
 //
@@ -234,6 +234,16 @@ export function evaluate(list, ctx) {
     const done = r.have >= r.goal && !r.never
     return { ...a, ...r, done, progress: r.goal ? Math.min(1, r.have / r.goal) : 0 }
   })
+}
+
+/**
+ * Unlocks saved online ({ [id]: unlockedAt }) stay unlocked with their first date, even when the run data
+ * changes later (a team member dies, an area is edited). Returns the merged list and the new rows to save.
+ */
+export function keepUnlocked(results, saved = {}, scope) {
+  const merged = results.map((r) => (saved[r.id] ? { ...r, done: true, progress: 1, have: Math.max(r.have, r.goal), at: saved[r.id] } : r))
+  const fresh = results.filter((r) => r.done && !saved[r.id]).map((r) => ({ scope, achievement_id: r.id, unlocked_at: r.at ?? new Date().toISOString() }))
+  return { merged, fresh }
 }
 
 /** Score and Trainer Card rank (the card's colour goes up with stars in the games). */

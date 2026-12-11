@@ -5,10 +5,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { spriteUrl } from '../../../api/pokeapi.js'
 import { getEvolutionFamilies, getTypeRoster } from '../../../api/pokeapiGraphql.js'
-import { getEncounters, getRuns } from '../../../api/soullink.js'
+import { getEncounters, getRuns, getUnlocks, saveUnlocks } from '../../../api/soullink.js'
 import { gameLabel } from '../../../api/games.js'
 import { catches, getMonStats } from '../my-runs/data.js'
-import { ALL_ACHIEVEMENTS, CATEGORIES, RUN_ACHIEVEMENTS, TIERS, evaluate, rankFor, rivalry, runContext, score, withMeta } from './achievements.js'
+import { ALL_ACHIEVEMENTS, CATEGORIES, RUN_ACHIEVEMENTS, TIERS, evaluate, keepUnlocked, rankFor, rivalry, runContext, score, withMeta } from './achievements.js'
 import './achievements.css'
 
 const itemIcon = (slug) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${slug}.png`
@@ -20,12 +20,12 @@ function useData() {
   useEffect(() => {
     let live = true
     ;(async () => {
-      const [runs, roster, families] = await Promise.all([getRuns(), getTypeRoster(), getEvolutionFamilies()])
+      const [runs, roster, families, unlocks] = await Promise.all([getRuns(), getTypeRoster(), getEvolutionFamilies(), getUnlocks()])
       const byRun = await Promise.all(runs.map((r) => getEncounters(r.id)))
       const ids = [...new Set(byRun.flatMap((list) => catches(list).map((c) => c.id)))]
       const stats = await getMonStats(ids).catch(() => ({}))
       const rosterById = Object.fromEntries(roster.map((e) => [e.id, e]))
-      if (live) setState({ status: 'ready', runs, byRun, rosterById, families, stats })
+      if (live) setState({ status: 'ready', runs, byRun, rosterById, families, stats, unlocks })
     })().catch((e) => live && setState({ status: 'error', message: e.message }))
     return () => { live = false }
   }, [])
@@ -235,9 +235,12 @@ export default function Achievements() {
 
   const computed = useMemo(() => {
     if (data.status !== 'ready') return null
-    const { runs, byRun, rosterById, families, stats } = data
+    const { runs, byRun, rosterById, families, stats, unlocks } = data
+    // Saved unlocks stay unlocked; anything newly unlocked is collected in `saves` and stored below.
+    const saves = []
+    const keep = (results, scope) => { const { merged, fresh } = keepUnlocked(results, unlocks[scope], scope); saves.push(...fresh); return merged }
     const ctxs = runs.map((run, i) => runContext({ run, encounters: byRun[i], rosterById, families, stats }))
-    const perRun = ctxs.map((c) => evaluate(RUN_ACHIEVEMENTS, c))
+    const perRun = ctxs.map((c, i) => keep(evaluate(RUN_ACHIEVEMENTS, c), runs[i].id))
     // Rarity: in how many runs each in-run achievement is unlocked (like Steam's global %).
     const rarity = Object.fromEntries(RUN_ACHIEVEMENTS.map((a, i) => [a.id, perRun.filter((list) => list[i].done).length / Math.max(1, runs.length)]))
     // Career view: the career list, plus every in-run achievement you unlocked in at least one run.
@@ -246,9 +249,12 @@ export default function Achievements() {
       const best = perRun.map((list) => list[i]).sort((x, y) => y.progress - x.progress)[0] ?? evaluate([a], ctxs[0] ?? {})[0]
       return done.length ? { ...done.sort((x, y) => (x.at ?? 'z').localeCompare(y.at ?? 'z'))[0], done: true } : best
     })
-    const career = [...evaluate(ALL_ACHIEVEMENTS, { runs, ctxs, families }), ...ever]
-    return { ctxs, perRun, rarity, career }
+    const career = [...keep(evaluate(ALL_ACHIEVEMENTS, { runs, ctxs, families }), 'career'), ...ever]
+    return { ctxs, perRun, rarity, career, saves }
   }, [data])
+
+  // Store new unlocks online for both players. A failed save is simply tried again on the next visit.
+  useEffect(() => { if (computed?.saves.length) saveUnlocks(computed.saves).catch(() => {}) }, [computed])
 
   // Remember what's unlocked now, so next visit only the newer ones say NEW.
   useEffect(() => {
@@ -278,7 +284,7 @@ export default function Achievements() {
           <button type="button" aria-pressed={isAll} onClick={() => setScope('all')}>All time</button>
         </div>
       </div>
-      <p className="status small-print">Worked out from the run data, nothing is saved. Hidden ones stay secret until you unlock them.</p>
+      <p className="status small-print">Worked out from the run data and saved online: once unlocked, it stays unlocked for both of you. Hidden ones stay secret until you unlock them.</p>
 
       <TrainerCard
         title={isAll ? 'Career' : run.name}

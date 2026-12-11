@@ -3,6 +3,29 @@ import { Link } from 'react-router-dom'
 
 const RELEASES = [
   {
+    name: 'Test to prod patch 1',
+    date: '12 December 2026',
+    summary: 'Two things now saved online: each player’s randomizer log, and every achievement you unlock.',
+    compare: [
+      ['Randomizer log', 'One log, kept only in the browser it was uploaded in', 'One log per player, saved online: your own game on any device'],
+      ['Achievements', 'Worked out fresh each visit, so one could disappear again (a team member dies)', 'Saved online with their date: once unlocked, it stays unlocked'],
+    ],
+    sections: [
+      {
+        title: 'Randomizer logs',
+        points: [
+          'In ⚙ Settings each player uploads their own log (pick who you are first). Your partner’s log shows there too.',
+          'The run log lists, per player, only the Pokémon of their own game for the next area.',
+          'A log uploaded before this update moves online by itself once you’ve picked who you are.',
+        ],
+      },
+      {
+        title: 'Achievements',
+        points: ['An unlock is stored with the date it first happened, for both of you. Changing run data later doesn’t take it away.'],
+      },
+    ],
+  },
+  {
     name: 'Prod patch 1',
     date: '12 December 2026',
     summary: 'A small fix to the run cards on My runs.',

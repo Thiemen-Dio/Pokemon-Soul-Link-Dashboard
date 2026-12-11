@@ -1,18 +1,14 @@
 // Test playground: try new ideas here before they go to prod (src/pages/prod).
 // Same database as prod: anything that saves here (a card's moves, item, evolving) changes the real runs.
 // Each project is its own tab and is released to prod on its own:
-//   Run page (run/) · Achievements (achievements/) · Hall of Fame (hall/) · Randomizer (randomizer/).
+//   Hall of Fame (hall/) · Randomizer (randomizer/).
 // Projects already live with no test changes are removed; ask to copy one back from prod to change it.
 import { NavLink, Navigate, useParams } from 'react-router-dom'
-import { TestRunPage } from './run/MyRuns.jsx'
-import AchievementsProject from './achievements/AchievementsProject.jsx'
 import HallOfFame from './hall/HallOfFame.jsx'
 import RandomizerProject from './randomizer/RandomizerProject.jsx'
 import './test.css'
 
 const PROJECTS = [
-  { id: 'run', label: 'Run page' },
-  { id: 'achievements', label: 'Achievements' },
   { id: 'hall', label: 'Hall of Fame' },
   { id: 'randomizer', label: 'Randomizer' },
   { id: 'ideas', label: 'Ideas' },
@@ -20,15 +16,13 @@ const PROJECTS = [
 
 /** /test/:project — one tab per test project. */
 export default function Test() {
-  const { project = 'run' } = useParams()
+  const { project = 'hall' } = useParams()
   if (!PROJECTS.some((p) => p.id === project)) return <Navigate to="/test" replace />
   return (
     <>
       <nav className="tabs test-projects" aria-label="Test projects">
         {PROJECTS.map((p) => <NavLink key={p.id} to={`/test/${p.id}`} className={p.id === project ? 'active' : undefined}>{p.label}</NavLink>)}
       </nav>
-      {project === 'run' && <TestRunPage />}
-      {project === 'achievements' && <AchievementsProject />}
       {project === 'hall' && <HallOfFame />}
       {project === 'randomizer' && <RandomizerProject />}
       {project === 'ideas' && <Ideas />}

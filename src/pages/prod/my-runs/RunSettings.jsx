@@ -30,7 +30,7 @@ export async function readLogFile(file) {
   return { file: file.name, sets, evos: parseLogEvolutions(text) }
 }
 
-export default function RunSettings({ run, rows, log, setLog, onRunChange, onClose, me, setMe }) {
+export default function RunSettings({ run, rows, logs, setLog, onRunChange, onClose, me, setMe }) {
   const ref = useRef(null)
   const s = runSettings(run)
   const [f, setF] = useState(s)
@@ -53,9 +53,15 @@ export default function RunSettings({ run, rows, log, setLog, onRunChange, onClo
     }
   }
 
-  async function loadLog(file) {
-    try { setLog(await readLogFile(file)); setError('') } catch (err) { setError(err.message) }
+  // Upload or remove my log online, with the error shown here when it fails.
+  async function run_(task) {
+    setBusy(true)
+    try { await task(); setError('') } catch (err) { setError(err.message) } finally { setBusy(false) }
   }
+  const loadLog = (file) => run_(async () => setLog(await readLogFile(file)))
+  const names = { p1: run.player1_name, p2: run.player2_name }
+  const log = me ? logs[me] : null
+  const partner = me && PLAYERS.find((p) => p !== me)
   const missing = log ? rows.filter((r) => logSetsFor(r.area, log.sets).length === 0).map((r) => r.area) : []
 
   return (
@@ -95,11 +101,13 @@ export default function RunSettings({ run, rows, log, setLog, onRunChange, onClo
         </section>
 
         <section className="setup-step">
-          <h4>Randomizer log</h4>
-          <div className="toolbar">
-            <input type="file" accept=".log,.txt" aria-label="Randomizer log file" onChange={(e) => e.target.files[0] && loadLog(e.target.files[0])} />
-            {log && <button type="button" className="chip-button" onClick={() => setLog(null)}>Remove log</button>}
-          </div>
+          <h4>Randomizer logs</h4>
+          {me ? (
+            <div className="toolbar">
+              <label>{log ? `Replace ${names[me]}’s log` : `Upload ${names[me]}’s log`}<input type="file" accept=".log,.txt" disabled={busy} onChange={(e) => e.target.files[0] && loadLog(e.target.files[0])} /></label>
+              {log && <button type="button" className="chip-button" disabled={busy} onClick={() => run_(() => setLog(null))}>Remove my log</button>}
+            </div>
+          ) : <p className="rule-warning">Pick who you are on this device first: each player uploads their own log.</p>}
           {log && (
             <p className="status small-print">
               {log.file}: {log.sets.length} encounter sets, {rows.length - missing.length} of {rows.length} areas matched
@@ -107,7 +115,8 @@ export default function RunSettings({ run, rows, log, setLog, onRunChange, onClo
               {missing.length > 0 && ` No match (gifts, starters or different names): ${missing.join(', ')}.`}
             </p>
           )}
-          <p className="status small-print">The .log from Universal Pokémon Randomizer ZX. It stays on this device (applies straight away), so each player loads their own.</p>
+          {partner && <p className="status small-print">{names[partner]}: {logs[partner] ? logs[partner].file : 'no log uploaded yet'}.</p>}
+          <p className="status small-print">The .log from Universal Pokémon Randomizer ZX. Saved online (applies straight away): each of you sees the Pokémon of your own game, on any device.</p>
         </section>
 
         {error && <p className="status error">{error}</p>}

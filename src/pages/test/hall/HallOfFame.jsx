@@ -6,8 +6,11 @@ import { getTypeRoster } from '../../../api/pokeapiGraphql.js'
 import { enterHallOfFame, getEncounters, getHallOfFame, getRuns } from '../../../api/soullink.js'
 import { gameLabel } from '../../../api/games.js'
 import { PLAYERS } from '../../../soullink/rules.js'
-import { nickname, runSettings } from '../run/data.js'
 import './hall.css'
+
+// Copied from the run page data (test copy removed after release): shared nicknames come from the run settings.
+const nickname = (row, player, settings) => (settings?.sharedNames ? row.p1_nickname || row.p2_nickname : row[`${player}_nickname`]) || ''
+const runSettings = (run) => ({ sharedNames: run.rules?.separate_nicknames !== true })
 
 const dateText = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
 const days = (from, to) => Math.max(1, Math.round((new Date(to) - new Date(from)) / 86400000))
