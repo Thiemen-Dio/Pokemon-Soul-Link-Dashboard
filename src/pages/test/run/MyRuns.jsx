@@ -1,5 +1,5 @@
 // Test copy of My runs (Run page project). TestRunPage at /test/run is what's being tried:
-// run settings, own-catches-only entry, shared pair names, Run Pokédex in the PC box, a smaller timeline,
+// run settings, own-catches-only entry, shared pair names, Run Pokédex in the PC box,
 // a new share text, and an evolution watch that reads the randomizer log.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -75,7 +75,6 @@ export default function MyRuns() {
                 <span className="run-card-team">
                   {rows.filter((x) => x.status === 'team').map((x) => <Mon key={x.area} id={x.p1_pokemon_id} size={32} />)}
                 </span>
-                <Timeline rows={rows} small />
               </Link>
             </li>
           )
@@ -214,7 +213,7 @@ function HomeHero({ run, encounters }) {
 const SECTIONS = [
   ['Now', [['planner', 'Team planner'], ['log', 'Run log'], ['box', 'PC box']]],
   ['Team', [['caps', 'Level caps'], ['prep', 'Boss prep'], ['coverage', 'Weaknesses'], ['evo', 'Evolutions']]],
-  ['Story', [['graveyard', 'Graveyard'], ['dex', 'Run Pokédex'], ['players', 'Favourite types'], ['badges', 'Achievements'], ['timeline', 'Timeline']]],
+  ['Story', [['graveyard', 'Graveyard'], ['dex', 'Run Pokédex'], ['players', 'Favourite types'], ['badges', 'Achievements']]],
   ['Scouting', [['randolog', 'Randomizer log'], ['route', 'Route finder'], ['areas', 'Area planner']]],
   ['Share', [['overlay', 'Overlay'], ['share', 'Summary']]],
 ]
@@ -863,29 +862,6 @@ function Coverage({ team, gen, rosterById, chart }) {
         ))}
       </div>
       <p className="status small-print">Coloured = something on the team hits it super-effectively with a move of its own type. Crossed out = a gap.</p>
-    </>
-  )
-}
-
-// ---- Timeline ----
-
-/** small: one thin strip of tiny dots with the count, under the run name. */
-function Timeline({ rows, small }) {
-  const done = rows.filter((r) => r.status !== 'pending').length
-  if (small) return (
-    <div className="mini-timeline" title="Every area in game order: green team, blue PC, red dead, grey failed, hollow not yet">
-      <div className="timeline" role="list">
-        {rows.map((r) => <span key={r.area} role="listitem" className={`dot s-${r.status}`} title={`${r.area}: ${r.status}`} />)}
-      </div>
-      <span className="status small-print">{done}/{rows.length} areas</span>
-    </div>
-  )
-  return (
-    <>
-      <div className="timeline" role="list">
-        {rows.map((r) => <span key={r.area} role="listitem" className={`dot s-${r.status}`} title={`${r.area}: ${r.status}`} />)}
-      </div>
-      {!small && <p className="status small-print">{done} of {rows.length} areas used · green team, blue PC, red dead, grey failed, hollow not yet.</p>}
     </>
   )
 }
