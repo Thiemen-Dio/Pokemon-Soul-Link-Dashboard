@@ -3,6 +3,20 @@ import { Link } from 'react-router-dom'
 
 const RELEASES = [
   {
+    name: 'Prod patch 1',
+    date: '12 December 2026',
+    summary: 'A small fix to the run cards on My runs.',
+    compare: [
+      ['Run cards', 'A coloured dot per area (team, PC, dead, failed) that could spill into the next card', 'No dots: status, name, game, players and team'],
+    ],
+    sections: [
+      {
+        title: 'My runs',
+        points: ['The area dots under each run card are gone. They overlapped the next card and added little; the run page still shows every area.'],
+      },
+    ],
+  },
+  {
     name: 'Test to prod 2',
     date: '29 November 2026',
     summary: 'Four Test projects are now the real site: the in-game style PC box, the new Pokédex, the new run page and achievements.',
