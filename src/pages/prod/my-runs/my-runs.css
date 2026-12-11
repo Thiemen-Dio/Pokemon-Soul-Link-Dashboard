@@ -94,13 +94,6 @@
 .bar.weak::after { background: var(--accent); }
 .bar.resist::after { background: #2f9e44; }
 
-/* Timeline */
-.timeline { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.5rem; }
-.dot { width: 0.9rem; height: 0.9rem; border-radius: 50%; border: 2px solid var(--border-strong); }
-.dot.s-team { background: #2f9e44; border-color: #2f9e44; }
-.dot.s-box { background: #3b6fd8; border-color: #3b6fd8; }
-.dot.s-dead { background: var(--accent); border-color: var(--accent); }
-.dot.s-failed { background: var(--border-strong); }
 
 /* Graveyard */
 .graves { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.5rem; }
@@ -234,8 +227,6 @@ a.home-hero:hover, a.home-hero:focus-visible { box-shadow: 0 0 0 3px var(--accen
 .run-card strong { font-size: 1.15rem; }
 .run-card .run-state { justify-self: start; }
 .run-card-team { display: flex; flex-wrap: wrap; min-height: 32px; }
-.run-card .timeline { margin: 0.2rem 0 0; gap: 0.2rem; }
-.run-card .dot { width: 0.55rem; height: 0.55rem; border-width: 1.5px; }
 
 /* "+ New run" */
 .new-run-button {
@@ -501,11 +492,6 @@ button.move-block.empty:hover:not(:disabled) { border-color: var(--accent); colo
 /* ---- Run page: settings, own catches, shared names ---- */
 .category-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 
-/* Timeline, minimised: one strip of tiny dots under the run name. */
-.mini-timeline { display: flex; align-items: center; gap: 0.6rem; margin: 0.4rem 0 0.8rem; }
-.mini-timeline .timeline { flex: 1; margin: 0; gap: 2px; flex-wrap: nowrap; overflow: hidden; }
-.mini-timeline .dot { flex: 1 1 0; max-width: 0.6rem; min-width: 3px; height: 0.45rem; border-radius: 3px; border-width: 1px; }
-.mini-timeline .status { white-space: nowrap; }
 
 /* Run Pokédex (in the PC box): caught = solid ring, rest of a caught line = dashed outline. */
 .run-dex-all section { margin-bottom: 0.6rem; }

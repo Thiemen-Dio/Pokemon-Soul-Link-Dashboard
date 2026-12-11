@@ -73,7 +73,6 @@ export default function MyRuns() {
                 <span className="run-card-team">
                   {rows.filter((x) => x.status === 'team').map((x) => <Mon key={x.area} id={x.p1_pokemon_id} size={32} />)}
                 </span>
-                <Timeline rows={rows} small />
               </Link>
             </li>
           )
@@ -755,29 +754,6 @@ function Coverage({ team, gen, rosterById, chart }) {
         ))}
       </div>
       <p className="status small-print">Coloured = something on the team hits it super-effectively with a move of its own type. Crossed out = a gap.</p>
-    </>
-  )
-}
-
-// ---- Timeline ----
-
-/** small: one thin strip of tiny dots with the count, under the run name. */
-function Timeline({ rows, small }) {
-  const done = rows.filter((r) => r.status !== 'pending').length
-  if (small) return (
-    <div className="mini-timeline" title="Every area in game order: green team, blue PC, red dead, grey failed, hollow not yet">
-      <div className="timeline" role="list">
-        {rows.map((r) => <span key={r.area} role="listitem" className={`dot s-${r.status}`} title={`${r.area}: ${r.status}`} />)}
-      </div>
-      <span className="status small-print">{done}/{rows.length} areas</span>
-    </div>
-  )
-  return (
-    <>
-      <div className="timeline" role="list">
-        {rows.map((r) => <span key={r.area} role="listitem" className={`dot s-${r.status}`} title={`${r.area}: ${r.status}`} />)}
-      </div>
-      {!small && <p className="status small-print">{done} of {rows.length} areas used · green team, blue PC, red dead, grey failed, hollow not yet.</p>}
     </>
   )
 }
