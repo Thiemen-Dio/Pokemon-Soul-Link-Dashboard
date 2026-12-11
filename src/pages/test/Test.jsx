@@ -38,6 +38,7 @@ export default function Test() {
 
 // Ideas for later, written down so they don't get lost. Not built yet.
 const IDEAS = [
+  { title: 'Separate test dashboard', note: 'Move the whole test part out of the site into its own dashboard on a separate localhost. Until then: a project released to prod disappears from test.', added: '2026-12-12' },
   { title: 'Team planner + PC box side by side', note: 'On the run page: the PC box and the team planner next to each other, so you can build the team straight from the box. Exact layout still to decide.', added: '2026-11-29' },
 ]
 
