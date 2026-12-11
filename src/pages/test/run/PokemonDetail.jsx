@@ -1,4 +1,4 @@
-// Test copy of the Pokédex detail card.
+// Test copy of the Pokédex detail card, opened from the run cards.
 // New here: evolution method under each stage, PokémonDB-style coloured stat bars,
 // one generation choice for matchups + level-up moves, and a level-up move list under the matchups.
 // gen: open at this generation (the run's game, when opened from a run).
@@ -19,6 +19,7 @@ import {
 import { getGames, getLearnset, getMoves } from '../../../api/pokeapiGraphql.js'
 import { gameLabel } from '../../../api/games.js'
 import TypeLink from '../../../components/TypeLink.jsx'
+import './pokedex-card.css'
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX']
 const LATEST_GEN = 9

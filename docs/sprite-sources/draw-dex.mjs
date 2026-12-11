@@ -1,5 +1,5 @@
 // Draws the flip Pokédex icon pixel by pixel (61×47), adds a black and a white rim around it, writes an SVG.
-// Usage: node docs/sprite-sources/draw-dex.mjs public/test/icons/pokedex.svg
+// Usage: node docs/sprite-sources/draw-dex.mjs public/pc/icons/pokedex.svg
 import { writeFileSync } from 'node:fs'
 
 const W = 61, H = 47
