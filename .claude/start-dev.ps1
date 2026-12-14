@@ -10,7 +10,13 @@ if (& $running) {
 } elseif ($inVsCode) {
   # Give VS Code's task a moment to start it.
   for ($i = 0; $i -lt 10 -and -not (& $running); $i++) { Start-Sleep -Milliseconds 500 }
-  $msg = if (& $running) { "Dashboard running at $url (VS Code terminal)" } else { "Dashboard not running yet: in VS Code use Terminal > Run Task > Dashboard (npm run dev)" }
+  if (& $running) {
+    $msg = "Dashboard running at $url (VS Code terminal)"
+  } else {
+    # The folder-open task only fires when VS Code opens the folder, not on a new Claude session: start it hidden.
+    Start-Process cmd.exe -ArgumentList '/c', 'npm run dev' -WorkingDirectory (Split-Path $PSScriptRoot) -WindowStyle Hidden
+    $msg = "Started the dashboard at $url (hidden in the background)"
+  }
 } else {
   Start-Process cmd.exe -ArgumentList '/k', 'npm run dev' -WorkingDirectory (Split-Path $PSScriptRoot) -WindowStyle Minimized
   $msg = "Started the dashboard at $url (minimized window; close it to stop)"
