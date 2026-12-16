@@ -16,14 +16,14 @@ export const versionsOf = (run, runs) => runs.filter((r) => r.id === run.id || (
 
 /**
  * Every run this account may see: its own, or everyone's for an admin (see migration 005). Added to each:
- * mine = the logged-in player owns it or is its partner, newest = its last version, title = its name, with "v2" once it has versions.
+ * mine = the logged-in player owns it or is its partner, newest = its last version, title = its name, with "v2" unless it is the only try.
  */
 export async function getRuns() {
   const runs = check(await db().from('runs').select('*').order('created_at', { ascending: true }))
   const me = await getMyId()
   return runs.map((r) => {
     const versions = versionsOf(r, runs)
-    return { ...r, mine: !!me && [r.owner_id, r.partner_id].includes(me), newest: versions.at(-1).id === r.id, title: versions.length > 1 ? `${r.name} v${r.version}` : r.name }
+    return { ...r, mine: !!me && [r.owner_id, r.partner_id].includes(me), newest: versions.at(-1).id === r.id, title: versions.length > 1 || r.version > 1 ? `${r.name} v${r.version}` : r.name }
   })
 }
 
