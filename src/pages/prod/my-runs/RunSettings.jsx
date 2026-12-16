@@ -45,7 +45,7 @@ export default function RunSettings({ run, rows, logs, setLog, onRunChange, onCl
     e.preventDefault()
     setBusy(true)
     setError('')
-    const rules = { ...(run.rules ?? {}), pokemon_gen: f.monGen, moves_gen: f.movesGen, separate_nicknames: !f.sharedNames, hide_bosses: !f.bosses }
+    const rules = { ...(run.rules ?? {}), pokemon_gen: f.monGen, moves_gen: f.movesGen, hide_bosses: !f.bosses }
     try {
       onRunChange(await updateRun(run.id, { rules, player1_name: f.p1.trim() || 'Player 1', player2_name: f.p2.trim() || 'Player 2' }))
       onClose()
@@ -114,9 +114,8 @@ export default function RunSettings({ run, rows, logs, setLog, onRunChange, onCl
         </section>
 
         <section className="setup-step">
-          <h4>Names and surprises</h4>
+          <h4>Surprises</h4>
           <fieldset className="toggles">
-            <label><input type="checkbox" checked={!f.sharedNames} onChange={(e) => set({ sharedNames: !e.target.checked })} /> Give each Pokémon its own nickname (off: one name per linked pair)</label>
             <label><input type="checkbox" checked={f.bosses} onChange={(e) => set({ bosses: e.target.checked })} /> Show the bosses ahead (names, types, Boss prep). Off for surprise runs.</label>
           </fieldset>
         </section>

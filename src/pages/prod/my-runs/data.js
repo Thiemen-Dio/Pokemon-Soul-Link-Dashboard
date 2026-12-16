@@ -300,20 +300,19 @@ export function parseLogEvolutions(text) {
 /**
  * A run's settings (saved in runs.rules), with defaults for older runs:
  * monGen = generation for Pokémon typing, learnsets and abilities; movesGen = generation for move power/type;
- * sharedNames = one nickname per pair (default) or one per Pokémon; bosses = show boss names and Boss prep.
+ * bosses = show boss names and Boss prep.
  */
 export function runSettings(run) {
   const r = run.rules ?? {}
   return {
     monGen: r.pokemon_gen ?? run.generation,
     movesGen: r.moves_gen ?? run.generation,
-    sharedNames: r.separate_nicknames !== true,
     bosses: r.hide_bosses !== true,
   }
 }
 
 /** The name shown for a player's Pokémon: the pair's shared nickname, or this player's own. */
-export const nickname = (row, player, settings) => (settings?.sharedNames ? row.p1_nickname || row.p2_nickname : row[`${player}_nickname`]) || ''
+export const nickname = (row, player) => row[`${player}_nickname`] || row.p1_nickname || row.p2_nickname || ''
 
 // Which player this browser belongs to, per run ('p1' | 'p2' | null). shortcut: per browser, move to logins when both play online.
 export const readMe = (runId) => { try { return localStorage.getItem(`dash-me-${runId}`) } catch { return null } }

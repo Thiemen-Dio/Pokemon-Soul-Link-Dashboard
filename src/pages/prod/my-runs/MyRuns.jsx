@@ -7,7 +7,7 @@ import { findRun, getEncounters, getRandomizerLogs, getRuns, saveEncounter, save
 import { gameLabel } from '../../../api/games.js'
 import TypeBadge from './TypeBadge.jsx'
 import { Run } from './RunLog.jsx'
-import { PLAYERS, TEAM_SIZE, areaRows, primaryType, teamClash } from '../../../soullink/rules.js'
+import { PLAYERS, TEAM_SIZE, areaRows, isOpen, primaryType, teamClash } from '../../../soullink/rules.js'
 import { GIFTS, LEVEL_CAPS, catches, getAreaEncounters, getNextEvolutions, locationSlug, logAreas, logEncounters, logEvolution, nickname, readMe, runSettings, teamPrimaryTypes, timeAgo, versionOf, writeMe } from './data.js'
 import RunSettings from './RunSettings.jsx'
 import NewVersion from './NewVersion.jsx'
@@ -162,7 +162,7 @@ export function RunsOverview() {
                 <li key={e.id} className={lastVisit && e.updated_at > lastVisit ? 'is-new' : ''}>
                   <span className="news-mons"><Mon id={e.p1_pokemon_id} size={40} /><Mon id={e.p2_pokemon_id} size={40} /></span>
                   <span>
-                    <strong>{e.area}</strong>: {PLAYERS.map((p) => e[`${p}_nickname`] || monName(e[`${p}_pokemon_id`], rosterById)).join(' & ')} {NEWS_VERB[e.status]}
+                    <strong>{e.area}</strong>: {pairName(e, rosterById)} {NEWS_VERB[e.status]}
                     <span className="status small-print"> · {e.run.title}</span>
                   </span>
                   <span className="status small-print">{timeAgo(e.updated_at)}</span>
@@ -209,9 +209,9 @@ function useLastVisit(id) {
 
 function HomeHero({ run, encounters }) {
   const rows = areaRows(run.base_game, encounters)
-  const used = rows.filter((r) => r.status !== 'pending').length
+  const used = rows.filter((r) => !isOpen(r)).length
   const team = rows.filter((r) => r.status === 'team')
-  const next = rows.find((r) => r.status === 'pending')
+  const next = rows.find(isOpen)
   const boss = LEVEL_CAPS[run.base_game]?.[readBeaten(run.id)]
   return (
     <Link to={runLink(run)} className="home-hero">
@@ -491,7 +491,7 @@ const monName = (id, rosterById) => rosterById[id]?.label ?? (id ? `#${id}` : '�
 // ---- Next up ----
 
 function NextUp({ rows, run, team, chart, rosterById, gen, beaten, settings }) {
-  const next = rows.find((r) => r.status === 'pending')
+  const next = rows.find(isOpen)
   const caps = LEVEL_CAPS[run.base_game]
   const boss = caps?.[beaten]
   const mons = teamMons(team, rosterById)
@@ -520,8 +520,7 @@ function NextUp({ rows, run, team, chart, rosterById, gen, beaten, settings }) {
 // ---- Graveyard ----
 
 /** "Bob & Al" for a pair, or the one shared pair name. */
-const pairName = (r, rosterById, settings) => (settings.sharedNames && nickname(r, 'p1', settings)) ||
-  PLAYERS.map((p) => nickname(r, p, settings) || monName(r[`${p}_pokemon_id`], rosterById)).join(' & ')
+const pairName = (r, rosterById) => [...new Set(PLAYERS.map((p) => nickname(r, p) || monName(r[`${p}_pokemon_id`], rosterById)))].join(' & ')
 
 function Graveyard({ rows, rosterById, names, onFavorite, settings }) {
   // Favourites first, then in game order.
@@ -535,7 +534,7 @@ function Graveyard({ rows, rosterById, names, onFavorite, settings }) {
             {r.favorite ? '★' : '☆'}
           </button>
           <span className="grave-mons"><Mon id={r.p1_pokemon_id} /><Mon id={r.p2_pokemon_id} /></span>
-          <strong>{pairName(r, rosterById, settings)}</strong>
+          <strong>{pairName(r, rosterById)}</strong>
           <span className="status small-print">Caught on {r.area}</span>
           {r.died_at && <span className="small-print grave-how">{r.died_at}</span>}
           <span className="status small-print">{names.p1} & {names.p2}</span>
@@ -583,7 +582,7 @@ const encounterInfo = (m) => [
 ].filter(Boolean).join(' · ')
 
 function RouteFinder({ run, gen, rows, encounters, roster, rosterById, families, names, log }) {
-  const [area, setArea] = useState(rows.find((r) => r.status === 'pending' && r.area !== 'Starter')?.area ?? rows[0]?.area)
+  const [area, setArea] = useState(rows.find((r) => isOpen(r) && r.area !== 'Starter')?.area ?? rows[0]?.area)
   const state = useAreaMons(run, area, roster, log)
   const { location, version } = state
 
@@ -930,7 +929,7 @@ function curveNote(level, caps, beaten, settings) {
 function EvolutionWatch({ run, rows, gen, rosterById, names, settings, log, beaten }) {
   const caps = LEVEL_CAPS[run.base_game]
   const alive = rows.filter((r) => r.status === 'team' || r.status === 'box')
-  const mons = alive.flatMap((r) => PLAYERS.filter((p) => r[`${p}_pokemon_id`]).map((p) => ({ area: r.area, status: r.status, player: p, nickname: nickname(r, p, settings), entry: rosterById[r[`${p}_pokemon_id`]] }))).filter((m) => m.entry)
+  const mons = alive.flatMap((r) => PLAYERS.filter((p) => r[`${p}_pokemon_id`]).map((p) => ({ area: r.area, status: r.status, player: p, nickname: nickname(r, p), entry: rosterById[r[`${p}_pokemon_id`]] }))).filter((m) => m.entry)
   const key = [...new Set(mons.map((m) => m.entry.dex))].sort((a, b) => a - b).join(',')
   const [evos, setEvos] = useState(null)
   useEffect(() => {
@@ -1030,9 +1029,9 @@ function ShareSummary({ run, rows, team, rosterById, names, settings }) {
   const [copied, setCopied] = useState(false)
   const [take, setTake] = useState(0)
   const dead = rows.filter((r) => r.status === 'dead')
-  const used = rows.filter((r) => r.status !== 'pending').length
+  const used = rows.filter((r) => !isOpen(r)).length
   const caught = rows.filter((r) => r.p1_pokemon_id && r.p2_pokemon_id).length
-  const name = (r) => pairName(r, rosterById, settings)
+  const name = (r) => pairName(r, rosterById)
   const lastLoss = dead.at(-1)
   const status = run.status === 'won' ? '🏆 We beat it!' : run.status === 'lost' ? '💀 Run over. It was fun while it lasted.' : null
   const text = [
@@ -1110,7 +1109,7 @@ function BossPrep({ run, team, rosterById, names, chart, settings }) {
   const caps = LEVEL_CAPS[run.base_game]
   const [bossIndex, setBossIndex] = useState(0)
   const [data, setData] = useState(null) // { moves: {id: move}, learnsets: {monId: {moveId: ways}} }
-  const mons = team.flatMap((r) => PLAYERS.map((p) => ({ p, area: r.area, nickname: nickname(r, p, settings), entry: rosterById[r[`${p}_pokemon_id`]] }))).filter((m) => m.entry)
+  const mons = team.flatMap((r) => PLAYERS.map((p) => ({ p, area: r.area, nickname: nickname(r, p), entry: rosterById[r[`${p}_pokemon_id`]] }))).filter((m) => m.entry)
   const ids = mons.map((m) => m.entry.id).join(',')
 
   useEffect(() => {
@@ -1165,7 +1164,7 @@ function BossPrep({ run, team, rosterById, names, chart, settings }) {
 // ---- Area planner ----
 
 function AreaPlanner({ run, gen, rows, encounters, rosterById, families }) {
-  const pending = rows.filter((r) => r.status === 'pending' && r.area !== 'Starter' && !GIFTS[r.area])
+  const pending = rows.filter((r) => isOpen(r) && r.area !== 'Starter' && !GIFTS[r.area])
   const [result, setResult] = useState(null)
   const version = versionOf(run.base_game)
   const key = pending.map((r) => r.area).join('|')

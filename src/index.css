@@ -541,6 +541,7 @@ h5 { margin: 0.9rem 0 0.3rem; font-size: 0.9rem; }
 /* Encounters: one list with dividers; status is a thin coloured bar on the left edge. */
 .encounter-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* never wider than the screen */
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -549,7 +550,7 @@ h5 { margin: 0.9rem 0 0.3rem; font-size: 0.9rem; }
 .encounter-row {
   position: relative;
   display: grid;
-  grid-template-columns: 10rem 1fr 1fr 9.5rem 4.5rem;
+  grid-template-columns: 8.5rem minmax(0, 1fr) minmax(8rem, 0.7fr) minmax(0, 1fr) 9.5rem 4rem;
   gap: 0.75rem;
   align-items: center;
   padding: 0.7rem 1rem 0.7rem 1.1rem;
@@ -586,6 +587,13 @@ h5 { margin: 0.9rem 0 0.3rem; font-size: 0.9rem; }
 .slot-fields { display: grid; gap: 0.3rem; flex: 1; min-width: 0; }
 .slot input { width: 100%; height: 2rem; padding: 0 0.5rem; border-color: transparent; }
 .slot .types { align-items: center; flex-wrap: wrap; }
+/* The nickname links the two Pokémon */
+.pair-name { justify-items: center; }
+.pair-name input { text-align: center; font-weight: 600; }
+/* Two nicknames: each leans towards its own Pokémon */
+.pair-name input:first-of-type:not(:only-of-type) { text-align: left; }
+.pair-name input:last-of-type:not(:only-of-type) { text-align: right; }
+.pair-name .link-button { font-size: 0.75rem; }
 .slot-warning { font-size: 0.8rem; font-weight: 600; color: var(--accent); }
 .add-area { margin-top: 1rem; }
 /* Primary action */
@@ -594,9 +602,9 @@ h5 { margin: 0.9rem 0 0.3rem; font-size: 0.9rem; }
 .add-area .chip-button:disabled { opacity: 0.5; cursor: default; }
 
 @media (max-width: 800px) {
-  .encounter-row { grid-template-columns: 1fr 1fr; }
+  .encounter-row { grid-template-columns: 1fr auto; }
   .encounter-head { display: none; }
-  .area-name { grid-column: 1 / -1; }
+  .encounter-row > :is(.area-name, .slot) { grid-column: 1 / -1; }
 }
 
 /* Primary button: the one main action in a form or dialog */

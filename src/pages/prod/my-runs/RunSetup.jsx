@@ -53,7 +53,7 @@ function RunSetup({ onClose, onCreated }) {
   useEffect(() => { ref.current?.showModal() }, [])
   useEffect(() => { getGames().then(setGames).catch(() => setGames([])) }, [])
   // monGen / movesGen null = same as the game's generation.
-  const [f, setF] = useState({ name: '', game: 'black-white', randomized: false, p1: '', p2: '', typeRule: 'primary', dupes: true, shiny: true, caps: 'hard', gifts: 'count', seed: '', monGen: null, movesGen: null, sharedNames: true, bosses: true })
+  const [f, setF] = useState({ name: '', game: 'black-white', randomized: false, p1: '', p2: '', typeRule: 'primary', dupes: true, shiny: true, caps: 'hard', gifts: 'count', seed: '', monGen: null, movesGen: null, bosses: true })
   const [rando, setRando] = useState(() => Object.fromEntries(RANDOMIZER.map(([k, , o]) => [k, o[0]])))
   const [tweaks, setTweaks] = useState({})
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
@@ -66,7 +66,7 @@ function RunSetup({ onClose, onCreated }) {
     setError('')
     const rules = {
       no_shared_types: f.typeRule, dupes_clause: f.dupes, shiny_clause: f.shiny, level_caps: f.caps, gifts: f.gifts,
-      pokemon_gen: f.monGen ?? game.generation, moves_gen: f.movesGen ?? game.generation, separate_nicknames: !f.sharedNames, hide_bosses: !f.bosses,
+      pokemon_gen: f.monGen ?? game.generation, moves_gen: f.movesGen ?? game.generation, hide_bosses: !f.bosses,
       ...(f.randomized && { randomizer: { ...rando, tweaks: Object.keys(tweaks).filter((k) => tweaks[k]), settings_string: f.seed.trim() || null } }),
     }
     try {
@@ -104,7 +104,6 @@ function RunSetup({ onClose, onCreated }) {
           )}
           <p className="status small-print">Randomized with updated moves or Pokémon? Pick that generation here (Leech Life: 20 power before Gen VII, 80 after). You can change it later in the run’s ⚙ Settings.</p>
           <fieldset className="toggles">
-            <label><input type="checkbox" checked={!f.sharedNames} onChange={(e) => set('sharedNames', !e.target.checked)} /> Give each Pokémon its own nickname (off: one name per linked pair)</label>
             <label><input type="checkbox" checked={!f.bosses} onChange={(e) => set('bosses', !e.target.checked)} /> Surprise bosses: hide who’s next until you meet them</label>
           </fieldset>
         </section>

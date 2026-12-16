@@ -3,6 +3,21 @@ import { Link } from 'react-router-dom'
 
 const RELEASES = [
   {
+    name: 'Prod patch 7',
+    date: '16 December 2026',
+    summary: 'Filling in a catch together: nothing jumps away anymore, and one shared nickname.',
+    compare: [
+      ['When a pair is complete', 'The route closed right away and the page jumped', 'It stays open, in place, until you click “Next route”'],
+      ['Nicknames', 'One per player, or one per pair for the whole run', 'One between the two Pokémon, with “+ Second nickname” for any pair'],
+    ],
+    sections: [
+      {
+        title: 'Filling in together',
+        points: ['You see your partner’s catch and nickname come in while you type, without losing yours.', 'A pair that still misses one Pokémon stays the next route.', 'A new pair goes straight into a free slot of the team planner.'],
+      },
+    ],
+  },
+  {
     name: 'Prod patch 6',
     date: '16 December 2026',
     summary: 'Failed a run? Start v2. And the run log follows the real route order.',

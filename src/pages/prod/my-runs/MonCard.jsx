@@ -112,7 +112,7 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
   const [allItems, setAllItems] = useState(null)
   const [dexOpen, setDexOpen] = useState(null) // Pokédex pop-up on the run page
   const types = entry ? rosterTypesInGeneration(entry, monGen) : []
-  const nick = nickname(row, player, settings)
+  const nick = nickname(row, player)
 
   const [normal, setNormal] = useState(null)
   useEffect(() => {

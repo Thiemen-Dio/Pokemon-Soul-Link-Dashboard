@@ -1,5 +1,5 @@
 // The run log: every area of a run as a linked pair, with the Soul Link rules. Used by the dashboard's run page.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { formatDexNumber, spriteUrl } from '../../../api/pokeapi.js'
 import { rosterTypesInGeneration } from '../../../api/pokeapiGraphql.js'
 import { deleteEncounter, moveEncounter, saveEncounter, updateRun } from '../../../api/soullink.js'
@@ -13,11 +13,12 @@ import {
   areaRows,
   emptyEncounter,
   findDupes,
+  isOpen,
   statusAfterCatch,
   teamClash,
   typeConflicts,
 } from '../../../soullink/rules.js'
-import { logEncounters, nickname as shownNickname } from './data.js'
+import { logEncounters, nickname } from './data.js'
 
 const OTHER = 'Other…'
 
@@ -127,6 +128,8 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
       const saved = await saveEncounter(run.id, row.area, row.sort_order, next)
       setEncounters((list) => [...list.filter((e) => e.area !== saved.area), saved])
       onError(notice)
+      // Both filled in at the same moment: only the saved row shows that the pair is complete.
+      if (!('status' in changes) && statusAfterCatch(encounters, saved) !== saved.status) await save(saved, {})
     } catch (e) {
       onError(`Couldn’t save ${row.area}: ${e.message}`)
     }
@@ -166,16 +169,24 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
   const team = rows.filter((r) => r.status === 'team')
   const count = (s) => rows.filter((r) => r.status === s).length
   const conflictCount = Object.keys(conflicts).length
-  // null = follow the next area still to catch.
+  // The open area stays open until you move on yourself: also when your partner completes the pair while you type its name.
   const [openArea, setOpenArea] = useState(null)
-  const nextArea = rows.find((r) => r.status === 'pending')?.area
-  const current = openArea ?? nextArea
+  const nextArea = rows.find(isOpen)?.area
+  if (openArea === null && nextArea) setOpenArea(nextArea)
+  const current = rows.some((r) => r.area === openArea) ? openArea : nextArea
+  // It also stays at the same place on screen: the team planner above it grows when a pair joins the team.
+  const openRef = useRef(null)
+  const before = openRef.current?.getBoundingClientRect() // while rendering, the page still shows the old state
+  useLayoutEffect(() => {
+    const now = openRef.current?.getBoundingClientRect()
+    if (before && now && before.bottom > 0 && before.top < window.innerHeight) window.scrollBy({ top: now.top - before.top, behavior: 'instant' })
+  }, [encounters]) // eslint-disable-line react-hooks/exhaustive-deps
   const [entering, setEntering] = useState(null) // { area, player }: the Pokémon field being filled in
-  const openRoute = (area) => { setOpenArea(area === nextArea ? null : area); setEntering(null) }
+  const openRoute = (area) => { setOpenArea(area); setEntering(null) }
   const hasCatch = (r) => PLAYERS.some((p) => r[`${p}_pokemon_id`])
   // Layouts: a: routes unlock one by one; b: only the next route, done ones behind a button.
   const [showDone, setShowDone] = useState(false)
-  const nextAt = rows.findIndex((r) => r.status === 'pending')
+  const nextAt = rows.findIndex(isOpen)
   const upTo = nextAt < 0 ? rows.length : nextAt + 1
   // Everything filled in, also routes further on (you can pick any route).
   const done = rows.filter((r) => r.area !== current && (r.status !== 'pending' || hasCatch(r)))
@@ -198,7 +209,6 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
       clash={conflicts[row.id]}
       onSave={save}
       onRemove={remove}
-      settings={settings}
       canEdit={canEdit}
       onEnter={(player) => setEntering({ area: row.area, player })}
     />
@@ -256,7 +266,7 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
         </ul>
       )}
 
-      <h4 className="section-title">Encounters{lean && <span className="status small-print"> · {rows.filter((r) => r.status !== 'pending').length} of {rows.length} done</span>}</h4>
+      <h4 className="section-title">Encounters{lean && <span className="status small-print"> · {rows.filter((r) => !isOpen(r)).length} of {rows.length} done</span>}</h4>
       {partner && (
         <div className="toolbar own-catches">
           <span className="status small-print">You fill in {names[me]}’s catches. {names[partner]}’s appear when they save theirs.</span>
@@ -278,6 +288,7 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
         <div className="encounter-row encounter-head" aria-hidden="true">
           <span>Area</span>
           <span>{names.p1}</span>
+          <span>Nickname</span>
           <span>{names.p2}</span>
           <span>Status</span>
           <span />
@@ -290,22 +301,22 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
         {listed.map((row) => compact && row.area !== current ? (
           <button key={row.area} type="button" className={`encounter-row folded status-${row.status}${conflicts[row.id] ? ' clash' : ''}`} onClick={() => setOpenArea(row.area)}>
             <span className="area-name">{row.area}</span>
-            {PLAYERS.map((p) => (
+            {linked((p) => (
               <span key={p} className="folded-mon">
                 {row[`${p}_pokemon_id`] && <img src={spriteUrl(row[`${p}_pokemon_id`])} alt="" width="32" height="32" loading="lazy" />}
-                {shownNickname(row, p, settings) || rosterById[row[`${p}_pokemon_id`]]?.label || '—'}
+                <span>{rosterById[row[`${p}_pokemon_id`]]?.label ?? '—'}</span>
               </span>
-            ))}
+            ), <strong key="name" className="folded-name">{[...new Set(PLAYERS.map((p) => nickname(row, p)))].join(' & ')}</strong>)}
             <span className="status small-print">{STATUSES.find((s) => s.id === row.status)?.label}</span>
             <span />
           </button>
         ) : compact ? (
-          <div key={row.area} className="encounter-open">
+          <div key={row.area} className="encounter-open" ref={openRef}>
             <div className="toolbar route-pick">
               <label>Encounter on <select value={row.area} onChange={(e) => openRoute(e.target.value)}>
                 {rows.map((r) => <option key={r.area} value={r.area}>{r.area}{r.status !== 'pending' ? ` (${STATUSES.find((s) => s.id === r.status).label.toLowerCase()})` : hasCatch(r) ? ' (waiting)' : ''}</option>)}
               </select></label>
-              {openArea && nextArea && <button type="button" className="chip-button" onClick={() => openRoute(nextArea)}>Back to next: {nextArea}</button>}
+              {isOpen(row) && nextArea !== row.area && <button type="button" className="chip-button" onClick={() => openRoute(nextArea)}>Back to next: {nextArea}</button>}
               {row.id && hasCatch(row) && (
                 <label>Wrong route? <select value="" onChange={(e) => move(row, rows.find((r) => r.area === e.target.value))}>
                   <option value="">Move this catch to…</option>
@@ -314,7 +325,8 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
               )}
             </div>
             {areaRow(row)}
-            <SkipRoute row={row} encounters={encounters} rosterById={rosterById} gen={gen} onSkip={() => { save(row, { status: 'skipped' }); setOpenArea(null) }} />
+            <SkipRoute row={row} encounters={encounters} rosterById={rosterById} gen={gen} onSkip={() => save(row, { status: 'skipped' }).then(() => setOpenArea(null))} />
+            {!isOpen(row) && nextArea && <div className="skip-route"><button type="button" className="primary-button" onClick={() => openRoute(nextArea)}>Next route: {nextArea} →</button></div>}
             {renderNext && (entering?.area === row.area ? renderNext(row, (changes) => save(row, changes), entering.player)
               : row.status === 'pending' && <p className="status small-print">What can appear here stays secret until you click a Pokémon field to fill in your catch.</p>)}
           </div>
@@ -347,8 +359,52 @@ function MonSummary({ id, nickname, owner, entry, gen }) {
   )
 }
 
+/** A pair as it's linked: player 1's Pokémon, what joins them (the nickname), player 2's Pokémon. */
+const linked = (render, between) => [render('p1'), between, render('p2')]
+
+/** A nickname field. Shows your partner's changes live, unless you're typing. */
+function NameInput({ value, onSave, ...input }) {
+  const [draft, setDraft] = useState(null) // null = nothing typed
+  return (
+    <input
+      {...input}
+      value={draft ?? value}
+      onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      onBlur={async () => {
+        if (draft === null) return
+        if (draft.trim() !== value) await onSave(draft.trim())
+        setDraft((d) => (d === draft ? null : d))
+      }}
+    />
+  )
+}
+
+/** The pair's nickname, between its two Pokémon. It's saved on both sides, so a second nickname is a different one on either side. */
+function PairName({ row, names, onSave, canEdit }) {
+  const [two, setTwo] = useState(false)
+  const saved = { p1: row.p1_nickname ?? '', p2: row.p2_nickname ?? '' }
+  const different = saved.p1 && saved.p2 && saved.p1 !== saved.p2
+  const share = (name) => onSave(row, { p1_nickname: name, p2_nickname: name })
+  if (!two && !different) return (
+    <div className="slot pair-name">
+      <NameInput aria-label={`Nickname on ${row.area}`} placeholder="Nickname" value={saved.p1 || saved.p2} onSave={share} />
+      <button type="button" className="link-button" onClick={() => setTwo(true)}>+ Second nickname</button>
+    </div>
+  )
+  return (
+    <div className="slot pair-name">
+      {PLAYERS.map((p) => (
+        <NameInput key={p} aria-label={`${names[p]}’s nickname on ${row.area}`} placeholder={`${names[p]}’s`} disabled={!canEdit(p)}
+          value={saved[p]} onSave={(name) => onSave(row, { [`${p}_nickname`]: name })} />
+      ))}
+      <button type="button" className="link-button" onClick={() => { setTwo(false); if (different) share(saved.p1) }}>{different ? `Use “${saved.p1}” for both` : 'One nickname'}</button>
+    </div>
+  )
+}
+
 /** One area = one linked pair: both players' catches and their shared status. */
-function AreaRow({ row, names, gen, options, possible, rosterById, families, encounters, clash, onSave, onRemove, settings, canEdit = () => true, onEnter }) {
+function AreaRow({ row, names, gen, options, possible, rosterById, families, encounters, clash, onSave, onRemove, canEdit = () => true, onEnter }) {
   const status = STATUSES.find((s) => s.id === row.status)
   const [dying, setDying] = useState(false)
   return (
@@ -370,7 +426,7 @@ function AreaRow({ row, names, gen, options, possible, rosterById, families, enc
         {row.area}
         {!row.template && <span className="hidden-tag"> custom</span>}
       </span>
-      {PLAYERS.map((p) => (
+      {linked((p) => (
         <Slot
           key={p}
           player={p}
@@ -383,12 +439,10 @@ function AreaRow({ row, names, gen, options, possible, rosterById, families, enc
           families={families}
           encounters={encounters}
           onSave={onSave}
-          settings={settings}
           editable={canEdit(p)}
           onEnter={() => onEnter?.(p)}
-          nameHere={p === (canEdit('p1') ? 'p1' : 'p2')}
         />
-      ))}
+      ), <PairName key="name" row={row} names={names} onSave={onSave} canEdit={canEdit} />)}
       <select
         className="status-select"
         aria-label={`${row.area} status`}
@@ -409,20 +463,15 @@ function AreaRow({ row, names, gen, options, possible, rosterById, families, enc
   )
 }
 
-/** One player's catch in an area: a Pokémon (typed, with suggestions) and a nickname. */
-function Slot({ player, names, row, gen, options, possible = [], rosterById, families, encounters, onSave, settings, editable = true, nameHere = true, onEnter }) {
+/** One player's catch in an area: a Pokémon, typed with suggestions. */
+function Slot({ player, names, row, gen, options, possible = [], rosterById, families, encounters, onSave, editable = true, onEnter }) {
   const name = names[player]
   const idKey = `${player}_pokemon_id`
-  // One name per pair: it lives in p1_nickname and is typed in one slot only (nameHere).
-  const shared = settings?.sharedNames
-  const nickKey = shared ? 'p1_nickname' : `${player}_nickname`
-  const nickField = !shared || nameHere
   const id = row[idKey]
   const entry = rosterById[id]
   const savedLabel = entry?.label ?? ''
 
   const [label, setLabel] = useState(savedLabel)
-  const [nickname, setNickname] = useState(row[nickKey] ?? '')
   const [problem, setProblem] = useState('')
   const editing = useRef(false)
   // With this player's log: the dropdown lists only this area's Pokémon in their game, then "Other…" for the full list.
@@ -431,11 +480,8 @@ function Slot({ player, names, row, gen, options, possible = [], rosterById, fam
 
   // Take over changes from the other player, unless this field is being typed in.
   useEffect(() => {
-    if (!editing.current) {
-      setLabel(savedLabel)
-      setNickname(row[nickKey] ?? '')
-    }
-  }, [savedLabel, row, nickKey])
+    if (!editing.current) setLabel(savedLabel)
+  }, [savedLabel, row])
 
   const byLabel = useMemo(
     () => Object.fromEntries(options.map((e) => [e.label.toLowerCase(), e.id])),
@@ -469,7 +515,6 @@ function Slot({ player, names, row, gen, options, possible = [], rosterById, fam
         {id ? <img src={spriteUrl(id)} alt="" width="48" height="48" loading="lazy" /> : <span className="slot-empty" />}
         <div className="slot-fields">
           <strong>{entry?.label ?? `Waiting for ${name}`}</strong>
-          {!shared && row[nickKey] && <span className="status small-print">“{row[nickKey]}”</span>}
         </div>
       </div>
       {entry && <span className="types">{types.map((t) => <TypeLink key={t} type={t} small />)}</span>}
@@ -501,17 +546,6 @@ function Slot({ player, names, row, gen, options, possible = [], rosterById, fam
               else commitPokemon(text)
             }}
           />
-          {nickField && <input
-            aria-label={shared ? `Pair name on ${row.area}` : `${name}’s nickname on ${row.area}`}
-            placeholder={shared ? 'Pair name (both)' : 'Nickname'}
-            value={nickname}
-            onFocus={() => (editing.current = true)}
-            onChange={(e) => setNickname(e.target.value)}
-            onBlur={() => {
-              editing.current = false
-              if (nickname !== (row[nickKey] ?? '')) onSave(row, { [nickKey]: nickname })
-            }}
-          />}
         </div>
       </div>
       {entry && (

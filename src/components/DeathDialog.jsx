@@ -16,7 +16,7 @@ export default function DeathDialog({ row, names, rosterById, options, onSave, o
   const [form, setForm] = useState({ cause: CAUSES[0], killer: '', level: '', where: '', note: '' })
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   useEffect(() => { ref.current?.showModal() }, [])
-  const pair = PLAYERS.map((p) => row[`${p}_nickname`] || rosterById[row[`${p}_pokemon_id`]]?.label || '?').join(' & ')
+  const pair = [...new Set(PLAYERS.map((p) => row[`${p}_nickname`] || rosterById[row[`${p}_pokemon_id`]]?.label || '?'))].join(' & ')
 
   return (
     // Esc (the dialog's cancel event) closes without changing the status.

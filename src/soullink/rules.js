@@ -78,6 +78,9 @@ export function findDupes(encounters, pokemonId, rosterById, families, self) {
   return hits
 }
 
+/** Still something to fill in: nobody's done here yet, or a living pair misses one of its two Pokémon. */
+export const isOpen = (row) => row.status === 'pending' || (['team', 'box'].includes(row.status) && !(row.p1_pokemon_id && row.p2_pokemon_id))
+
 /** Status to use once both players have caught something in an area. */
 export function statusAfterCatch(encounters, current) {
   if (current.status !== 'pending') return current.status

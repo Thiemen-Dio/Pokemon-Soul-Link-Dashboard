@@ -72,7 +72,7 @@ export default function PcBox({ run, rows, rosterById, names, chart, onSave, enc
   const show = (v) => { setView(view === v ? 'box' : v); setBoxAt(0); setHover(null); setDexOpen(false) }
   const shown = rows.find((r) => r.area === (hover ?? picked))
   const sel = rows.find((r) => r.area === picked)
-  const nameOf = (r, p) => nickname(r, p, settings) || rosterById[r[`${p}_pokemon_id`]]?.label || '—'
+  const nameOf = (r, p) => nickname(r, p) || rosterById[r[`${p}_pokemon_id`]]?.label || '—'
   const speciesOf = (r, p) => rosterById[r[`${p}_pokemon_id`]]?.label ?? ''
   const typesOf = (r, p) => { const e = rosterById[r[`${p}_pokemon_id`]]; return e ? rosterTypesInGeneration(e, settings.monGen) : [] }
 
@@ -88,7 +88,7 @@ export default function PcBox({ run, rows, rosterById, names, chart, onSave, enc
             <>
               <PanelSprite id={shown[`${me}_pokemon_id`]} />
               <strong className="pc-name">{nameOf(shown, me)}</strong>
-              {nickname(shown, me, settings) && <span className="pc-species">{speciesOf(shown, me)}</span>}
+              {nickname(shown, me) && <span className="pc-species">{speciesOf(shown, me)}</span>}
               <span className="types">{typesOf(shown, me).map((t) => <TypeBadge key={t} type={t} small />)}</span>
               <span className="pc-meta">{shown.area} · {STATUS_TEXT[shown.status] ?? shown.status}</span>
               {(

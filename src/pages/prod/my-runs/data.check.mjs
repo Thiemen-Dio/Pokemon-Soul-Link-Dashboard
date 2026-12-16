@@ -81,7 +81,10 @@ assert.deepEqual(d.parseLogEvolutions(evoLog), [
   { from: 'kadabra', to: 'alakazam', how: 'Lv 37', level: 37 },
   { from: 'slowpoke', to: 'slowking', how: 'Water Stone', level: null },
 ])
-assert.deepEqual(d.runSettings({ generation: 3, rules: null }), { monGen: 3, movesGen: 3, sharedNames: true, bosses: true })
-assert.equal(d.nickname({ p1_nickname: 'Bob', p2_nickname: 'Al' }, 'p2', { sharedNames: true }), 'Bob')
-assert.equal(d.nickname({ p1_nickname: 'Bob', p2_nickname: 'Al' }, 'p2', { sharedNames: false }), 'Al')
+assert.deepEqual(d.runSettings({ generation: 3, rules: null }), { monGen: 3, movesGen: 3, bosses: true })
+assert.equal(d.nickname({ p1_nickname: 'Daniel', p2_nickname: 'CoolDaniel' }, 'p2'), 'CoolDaniel')
+assert.equal(d.nickname({ p1_nickname: null, p2_nickname: 'Kirby' }, 'p1'), 'Kirby')
+// A route is still to do while its living pair misses one of the two, not when it was failed or lost.
+const { isOpen } = await import('../../../soullink/rules.js')
+assert.deepEqual([['pending', 1, 2], ['team', null, 2], ['team', 1, 2], ['failed', null, 2], ['skipped', null, null]].map(([status, p1_pokemon_id, p2_pokemon_id]) => isOpen({ status, p1_pokemon_id, p2_pokemon_id })), [true, true, false, false, false])
 console.log('log + settings checks passed')

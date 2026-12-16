@@ -29,9 +29,9 @@ export default function TeamPlanner({ run, gen, names, rows, encounters, rosterB
       const id = r[`${p}_pokemon_id`]
       const entry = rosterById[id]
       const own = gameStats(stats[id], logs?.[p], entry)
-      return { id, player: p, nickname: nickname(r, p, settings), label: entry?.label ?? `#${id}`, types: entry ? rosterTypesInGeneration(entry, gen) : [], stats: own, bst: own?.bst, ...pickBuild(r[`${p}_build`]) }
+      return { id, player: p, nickname: nickname(r, p), label: entry?.label ?? `#${id}`, types: entry ? rosterTypesInGeneration(entry, gen) : [], stats: own, bst: own?.bst, ...pickBuild(r[`${p}_build`]) }
     }),
-  })), [rows, rosterById, gen, stats, settings?.sharedNames, logs?.p1, logs?.p2]) // eslint-disable-line react-hooks/exhaustive-deps
+  })), [rows, rosterById, gen, stats, logs?.p1, logs?.p2]) // eslint-disable-line react-hooks/exhaustive-deps
   const byArea = Object.fromEntries(pool.map((p) => [p.area, p]))
   // Teams can be worked out with or without held items.
   const [withItems, setWithItems] = useState(true)
@@ -40,6 +40,13 @@ export default function TeamPlanner({ run, gen, names, rows, encounters, rosterB
 
   // Start from the run's real team.
   const [slots, setSlots] = useState(() => pad(alive.filter((r) => r.status === 'team').map((r) => r.area)))
+  // A pair that joins the team takes a free slot.
+  const onTeam = alive.filter((r) => r.status === 'team').map((r) => r.area)
+  const [seen, setSeen] = useState(onTeam)
+  if (onTeam.join() !== seen.join()) {
+    setSeen(onTeam)
+    setSlots((s) => pad([...s.filter(Boolean), ...onTeam.filter((a) => !seen.includes(a) && !s.includes(a))]))
+  }
   const [pins, setPins] = useState(() => new Set())
   const [picking, setPicking] = useState(null)
   // Hard lock on shared primary types: a pair that clashes with one above it is taken off the plan
