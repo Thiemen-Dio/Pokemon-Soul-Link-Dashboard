@@ -35,7 +35,7 @@ export default function RunSettings({ run, rows, logs, setLog, onRunChange, onCl
   const [copied, setCopied] = useState(false)
   const invite = `${window.location.origin}/join/${run.invite_code}`
   const s = runSettings(run)
-  const [f, setF] = useState(s)
+  const [f, setF] = useState({ ...s, p1: run.player1_name, p2: run.player2_name })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (changes) => setF((x) => ({ ...x, ...changes }))
@@ -47,7 +47,7 @@ export default function RunSettings({ run, rows, logs, setLog, onRunChange, onCl
     setError('')
     const rules = { ...(run.rules ?? {}), pokemon_gen: f.monGen, moves_gen: f.movesGen, separate_nicknames: !f.sharedNames, hide_bosses: !f.bosses }
     try {
-      onRunChange(await updateRun(run.id, { rules }))
+      onRunChange(await updateRun(run.id, { rules, player1_name: f.p1.trim() || 'Player 1', player2_name: f.p2.trim() || 'Player 2' }))
       onClose()
     } catch (err) {
       setBusy(false)
@@ -86,7 +86,11 @@ export default function RunSettings({ run, rows, logs, setLog, onRunChange, onCl
         </section>
 
         <section className="setup-step">
-          <h4>Partner</h4>
+          <h4>Players</h4>
+          <div className="form-grid">
+            <label>Player 1<input value={f.p1} maxLength={30} placeholder="Player 1" onChange={(e) => set({ p1: e.target.value })} /></label>
+            <label>Player 2<input value={f.p2} maxLength={30} placeholder="Player 2" onChange={(e) => set({ p2: e.target.value })} /></label>
+          </div>
           {run.partner_id ? <p className="status small-print">Your partner has joined: you both see and edit this run.</p> : (
             <>
               <div className="form-grid">

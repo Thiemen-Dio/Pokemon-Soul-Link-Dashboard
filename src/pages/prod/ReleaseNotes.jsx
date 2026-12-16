@@ -3,6 +3,20 @@ import { Link } from 'react-router-dom'
 
 const RELEASES = [
   {
+    name: 'Prod patch 5',
+    date: '16 December 2026',
+    summary: 'Change the player names of a run whenever you like.',
+    compare: [
+      ['Player names', 'Only when making the run', 'Any time, in the run’s ⚙ Settings'],
+    ],
+    sections: [
+      {
+        title: 'Player names',
+        points: ['You and your partner can both change them. The new name shows everywhere in that run, also on the stream overlay.'],
+      },
+    ],
+  },
+  {
     name: 'Prod patch 4',
     date: '16 December 2026',
     summary: 'A button in the menu to switch between light and dark.',
