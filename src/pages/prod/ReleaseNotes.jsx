@@ -3,6 +3,20 @@ import { Link } from 'react-router-dom'
 
 const RELEASES = [
   {
+    name: 'Prod patch 3',
+    date: '16 December 2026',
+    summary: 'The site is ready to be hosted online, so partners can join from their own device.',
+    compare: [
+      ['Where it runs', 'Only on the PC it was made on', 'Also as an online website'],
+    ],
+    sections: [
+      {
+        title: 'Online site',
+        points: ['The menu and pages online show only finished features.'],
+      },
+    ],
+  },
+  {
     name: 'Prod patch 2',
     date: '16 December 2026',
     summary: 'Everyone has their own runs: only you, your partner and admins can see and edit them.',

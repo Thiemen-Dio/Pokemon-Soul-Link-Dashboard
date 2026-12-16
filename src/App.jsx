@@ -31,8 +31,8 @@ function Layout() {
   )
 }
 
-// Test playground (src/pages/test): only downloaded when opened, so prod never loads its code or styles.
-const Test = lazy(() => import('./pages/test/Test.jsx'))
+// Test playground (src/pages/test): only on your own PC (npm run dev), never in the built, online site.
+const Test = import.meta.env.DEV ? lazy(() => import('./pages/test/Test.jsx')) : null
 const loading = <p className="status">Loading…</p>
 
 // "Dashboard" was renamed to "My runs": old links keep working.
@@ -65,8 +65,8 @@ export default function App() {
             <Route path="abilities/:abilityName" element={<AbilitiesTab />} />
             <Route path="moves" element={<MovesTab />} />
           </Route>
-          <Route path="/test" element={<Suspense fallback={loading}><Test /></Suspense>} />
-          <Route path="/test/:project" element={<Suspense fallback={loading}><Test /></Suspense>} />
+          {Test && <Route path="/test" element={<Suspense fallback={loading}><Test /></Suspense>} />}
+          {Test && <Route path="/test/:project" element={<Suspense fallback={loading}><Test /></Suspense>} />}
         </Route>
       </Routes>
     </BrowserRouter>

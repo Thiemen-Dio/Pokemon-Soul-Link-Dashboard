@@ -42,7 +42,7 @@ export default function SiteHeader({ email }) {
         <NavLink to="/my-runs">My runs</NavLink>
         <NavLink to="/pokedex">Pokédex</NavLink>
         <NavLink to="/release-notes">Release notes</NavLink>
-        <NavLink to="/test">Test</NavLink>
+        {import.meta.env.DEV && <NavLink to="/test">Test</NavLink>}
         <button type="button" className="logout" title={email ? `Logged in as ${email}` : undefined} onClick={() => supabase?.auth.signOut()}>
           Log out
         </button>
