@@ -681,6 +681,18 @@ h5 { margin: 0.9rem 0 0.3rem; font-size: 0.9rem; }
 .death-head p { margin: 0.2rem 0 0; }
 .death-head img { filter: grayscale(1); image-rendering: pixelated; }
 
+/* Whose fault: the pick and the score */
+.death-dialog:focus { outline: none; }
+.fault-question { display: grid; gap: 0.5rem; margin-bottom: 1rem; }
+.fault-pick { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.fault-pick .chip-button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent); color: #fff; }
+.fault-question .fault-pick .chip-button { flex: 1; height: auto; min-height: 3.2rem; justify-content: center; font-size: 1rem; }
+.fault-score { display: grid; gap: 0.2rem; margin-bottom: 0.9rem; }
+.fault-score p { margin: 0; }
+.fault-score p:first-child { display: flex; align-items: center; gap: 0.8rem; font-size: 1.1rem; }
+.fault-score p:first-child strong { font-size: 1.8rem; }
+.fault-score ul { display: grid; gap: 0.15rem; margin: 0.3rem 0 0; padding: 0; list-style: none; font-size: 0.9rem; }
+
 /* Home placeholder + release notes */
 .home-soon { display: grid; gap: 1rem; max-width: 60rem; }
 .home-soon h2 { margin: 0; }

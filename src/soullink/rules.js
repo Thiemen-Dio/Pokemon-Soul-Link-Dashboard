@@ -81,6 +81,16 @@ export function findDupes(encounters, pokemonId, rosterById, families, self) {
 /** Still something to fill in: nobody's done here yet, or a living pair misses one of its two Pokémon. */
 export const isOpen = (row) => row.status === 'pending' || (['team', 'box'].includes(row.status) && !(row.p1_pokemon_id && row.p2_pokemon_id))
 
+/**
+ * Whose better Pokémon was thrown away in a death: 'sabotage' = the partner's of whoever's fault it was, 'self' = their own,
+ * null = neither was clearly better. stats: { [pokemonId]: { bst } }, the normal game's: randomizers shuffle the stats but keep the total.
+ */
+export function sabotage(row, stats) {
+  const [own, other] = [row.fault, PLAYERS.find((p) => p !== row.fault)].map((p) => stats[row[`${p}_pokemon_id`]]?.bst)
+  if (!row.fault || !own || !other || Math.abs(own - other) < 40) return null
+  return other > own ? 'sabotage' : 'self'
+}
+
 /** Status to use once both players have caught something in an area. */
 export function statusAfterCatch(encounters, current) {
   if (current.status !== 'pending') return current.status

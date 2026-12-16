@@ -3,12 +3,13 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { chartForGeneration, defensiveMatchups, displayName, getTypeData, spriteUrl, TYPE_COLORS } from '../../../api/pokeapi.js'
 import { getEvolutionFamilies, getGames, getLearnset, getMoves, getTypeRoster, rosterTypesInGeneration } from '../../../api/pokeapiGraphql.js'
-import { findRun, getEncounters, getRandomizerLogs, getRuns, saveEncounter, saveRandomizerLog, subscribeToLogs, subscribeToRun, versionsOf } from '../../../api/soullink.js'
+import { findRun, getDeaths, getEncounters, getRandomizerLogs, getRuns, saveEncounter, saveRandomizerLog, subscribeToLogs, subscribeToRun, versionsOf } from '../../../api/soullink.js'
 import { gameLabel } from '../../../api/games.js'
 import TypeBadge from './TypeBadge.jsx'
 import { Run } from './RunLog.jsx'
 import { PLAYERS, TEAM_SIZE, areaRows, isOpen, primaryType, teamClash } from '../../../soullink/rules.js'
-import { GIFTS, LEVEL_CAPS, catches, getAreaEncounters, getNextEvolutions, locationSlug, logAreas, logEncounters, logEvolution, nickname, readMe, runSettings, teamPrimaryTypes, timeAgo, versionOf, writeMe } from './data.js'
+import { getMonStats, GIFTS, LEVEL_CAPS, catches, getAreaEncounters, getNextEvolutions, locationSlug, logAreas, logEncounters, logEvolution, nickname, readMe, runSettings, teamPrimaryTypes, timeAgo, versionOf, writeMe } from './data.js'
+import { FaultPick, FaultScore, SabotageTag } from '../../../components/Fault.jsx'
 import RunSettings from './RunSettings.jsx'
 import NewVersion from './NewVersion.jsx'
 import { STARTERS } from '../../../components/starters.js'
@@ -424,8 +425,8 @@ function RunLab({ run, versions, onStarted, encounters, setEncounters, roster, r
       </Category>
 
       <Category id="cat-story" title="Story" note="What happened in this run.">
-        <Card id="graveyard" title="Graveyard" idea="A memorial for fallen pairs. Star the ones you’ll never forget.">
-          <Graveyard {...props} onFavorite={toggleFavorite} />
+        <Card id="graveyard" title="Graveyard" idea="A memorial for fallen pairs, and who to thank for it. Star the ones you’ll never forget.">
+          <Graveyard {...props} versions={versions} onFavorite={toggleFavorite} onSave={saveRow} />
         </Card>
         <Card id="players" title="Favourite types" idea={`What ${names.p1} and ${names.p2} like to catch.`}>
           <Players {...props} />
@@ -522,11 +523,29 @@ function NextUp({ rows, run, team, chart, rosterById, gen, beaten, settings }) {
 /** "Bob & Al" for a pair, or the one shared pair name. */
 const pairName = (r, rosterById) => [...new Set(PLAYERS.map((p) => nickname(r, p) || monName(r[`${p}_pokemon_id`], rosterById)))].join(' & ')
 
-function Graveyard({ rows, rosterById, names, onFavorite, settings }) {
+function Graveyard({ run, versions, rows, rosterById, names, onFavorite, onSave }) {
   // Favourites first, then in game order.
   const dead = rows.filter((r) => r.status === 'dead').sort((a, b) => (b.favorite === true) - (a.favorite === true))
-  if (dead.length === 0) return <p className="status">Nobody has fallen yet. Long may it last.</p>
+  // The blame counts over every version of the run.
+  const [elsewhere, setElsewhere] = useState([])
+  const others = versions.filter((v) => v.id !== run.id).map((v) => v.id).join()
+  useEffect(() => {
+    let live = true
+    getDeaths(others ? others.split(',') : []).then((list) => live && setElsewhere(list)).catch(() => {})
+    return () => { live = false }
+  }, [others])
+  const deaths = [...dead, ...elsewhere]
+  const ids = [...new Set(deaths.flatMap((r) => PLAYERS.map((p) => r[`${p}_pokemon_id`])).filter(Boolean))].sort().join()
+  const [stats, setStats] = useState({})
+  useEffect(() => {
+    let live = true
+    getMonStats(ids ? ids.split(',').map(Number) : []).then((s) => live && setStats(s)).catch(() => {})
+    return () => { live = false }
+  }, [ids])
   return (
+    <>
+    {deaths.length > 0 && <FaultScore deaths={deaths} stats={stats} names={names} note={versions.length > 1 ? `Counted over v${versions[0].version} to v${versions.at(-1).version}.` : ''} />}
+    {dead.length === 0 && <p className="status">Nobody has fallen yet{versions.length > 1 && ' in this version'}. Long may it last.</p>}
     <ul className="graves">
       {dead.map((r) => (
         <li key={r.area} className={r.favorite ? 'favorite' : ''}>
@@ -537,10 +556,13 @@ function Graveyard({ rows, rosterById, names, onFavorite, settings }) {
           <strong>{pairName(r, rosterById)}</strong>
           <span className="status small-print">Caught on {r.area}</span>
           {r.died_at && <span className="small-print grave-how">{r.died_at}</span>}
-          <span className="status small-print">{names.p1} & {names.p2}</span>
+          <span className="status small-print">{r.fault ? 'Official cause of death:' : 'Whose fault was it?'}</span>
+          <FaultPick value={r.fault} names={names} onPick={(fault) => onSave(r, { fault })} />
+          <SabotageTag row={r} stats={stats} />
         </li>
       ))}
     </ul>
+    </>
   )
 }
 
@@ -1041,7 +1063,7 @@ function ShareSummary({ run, rows, team, rosterById, names, settings }) {
     `📍 ${used}/${rows.length} areas · ${caught} pairs caught`,
     moodLine(dead.length, used),
     team.length ? `⚔️ Team: ${team.map(name).join(', ')}` : '⚔️ No team yet, still catching.',
-    lastLoss && `🕊️ RIP ${name(lastLoss)}${lastLoss.died_at ? ` (${lastLoss.died_at})` : ''}`,
+    lastLoss && `🕊️ RIP ${name(lastLoss)}${lastLoss.died_at ? ` (${lastLoss.died_at})` : ''}${lastLoss.fault ? `, ${names[lastLoss.fault]}’s fault` : ''}`,
   ].filter((l) => l !== null && l !== undefined && l !== false).join('\n')
 
   async function copy() {

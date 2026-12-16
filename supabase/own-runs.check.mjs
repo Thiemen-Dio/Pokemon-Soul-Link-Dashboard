@@ -31,6 +31,7 @@ await db.exec(mig('005_own_runs.sql')); await db.exec(mig('005_own_runs.sql')) /
 for (const line of mig('005_own_runs.sql').split('\n').filter((l) => /^--\s+update /.test(l))) await db.exec(line.replace(/^--\s+/, '').replaceAll('you@example.com', 'admin@x.nl'))
 
 await db.exec(mig('006_run_versions.sql')); await db.exec(mig('006_run_versions.sql'))
+await db.exec(mig('007_death_fault.sql')); await db.exec(mig('007_death_fault.sql'))
 
 const as = async (who, sql, params = []) => {
   await db.exec(`set role ${who ? 'authenticated' : 'anon'}`)
@@ -96,5 +97,9 @@ await ok('an old invite joins every version and opens the newest', async () => {
   assert.equal((await as('bob', 'select join_run($1) id', [a.invite_code]))[0].id, b)
   assert.equal((await as('bob', `select id from runs where name='Solo'`)).length, 2)
   assert.equal((await as('eve', 'select join_run($1) id', [(await as('ann', 'select invite_code c from runs where id=$1', [b]))[0].c]))[0].id, null)
+})
+await ok('both players can say whose fault a death was, only p1 or p2', async () => {
+  for (const [who, fault] of [['ann', 'p2'], ['bob', 'p1'], ['ann', null]]) assert.equal((await as(who, `update encounters set fault=$2 where run_id=$1 and area='Route 1' returning fault`, [v2.id, fault]))[0].fault, fault)
+  await assert.rejects(as('ann', `update encounters set fault='nobody' where run_id=$1`, [v2.id]))
 })
 console.log(`${n} checks passed`)

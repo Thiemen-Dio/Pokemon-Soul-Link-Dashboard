@@ -5,12 +5,17 @@ const RELEASES = [
   {
     name: 'Prod patch 7',
     date: '16 December 2026',
-    summary: 'Filling in a catch together: nothing jumps away anymore, and one shared nickname.',
+    summary: 'Filling in a catch together: nothing jumps away anymore, one shared nickname, and a score of who gets everyone killed.',
     compare: [
       ['When a pair is complete', 'The route closed right away and the page jumped', 'It stays open, in place, until you click “Next route”'],
       ['Nicknames', 'One per player, or one per pair for the whole run', 'One between the two Pokémon, with “+ Second nickname” for any pair'],
+      ['When a pair dies', 'Only how it happened', 'Also whose fault it was'],
     ],
     sections: [
+      {
+        title: 'Whose fault was it?',
+        points: ['Pick it when you mark a pair as dead, or later in the graveyard.', 'The graveyard keeps the score over every version of the run. The Achievements page has it for all your runs.', 'Was your partner’s Pokémon clearly the better one? Then it counts as sabotage. Was it your own? Self-sabotage. Both have a title and achievements.'],
+      },
       {
         title: 'Filling in together',
         points: ['You see your partner’s catch and nickname come in while you type, without losing yours.', 'A pair that still misses one Pokémon stays the next route.', 'A new pair goes straight into a free slot of the team planner.'],

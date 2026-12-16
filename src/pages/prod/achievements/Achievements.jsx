@@ -7,6 +7,7 @@ import { spriteUrl } from '../../../api/pokeapi.js'
 import { getEvolutionFamilies, getTypeRoster } from '../../../api/pokeapiGraphql.js'
 import { findRun, getEncounters, getMyId, getRuns, getUnlocks, saveUnlocks } from '../../../api/soullink.js'
 import { gameLabel } from '../../../api/games.js'
+import { FaultScore } from '../../../components/Fault.jsx'
 import { catches, getMonStats } from '../my-runs/data.js'
 import { ALL_ACHIEVEMENTS, CATEGORIES, RUN_ACHIEVEMENTS, TIERS, evaluate, keepUnlocked, rankFor, rivalry, runContext, score, withMeta } from './achievements.js'
 import './achievements.css'
@@ -135,7 +136,7 @@ function Rivals({ ctxs, names }) {
   )
 }
 
-function AchievementList({ results, rarity, seen }) {
+function AchievementList({ results, names, rarity, seen }) {
   const [cat, setCat] = useState('all')
   const [show, setShow] = useState('all')
   const [sort, setSort] = useState('default')
@@ -180,6 +181,7 @@ function AchievementList({ results, rarity, seen }) {
                 {a.never && <span className="small-print status">Not possible in this game.</span>}
                 {!secret && a.mons?.length > 0 && (
                   <span className="earned-by" title="Earned by">
+                    {a.who && <span className="small-print">Thanks to {names[a.who]}:</span>}
                     {a.mons.slice(0, 8).map((id, i) => <img key={`${id}-${i}`} src={spriteUrl(id)} alt="" width="32" height="32" loading="lazy" />)}
                     {a.mons.length > 8 && <span className="small-print">+{a.mons.length - 8}</span>}
                   </span>
@@ -202,7 +204,7 @@ function AchievementList({ results, rarity, seen }) {
 /** Every unlock over all runs in date order, grouped by month: a feed like Steam's recent achievements. */
 function History({ runs, perRun, career }) {
   const events = [
-    ...perRun.flatMap((list, i) => list.filter((r) => r.done && r.at).map((r) => ({ ...r, run: runs[i].name }))),
+    ...perRun.flatMap((list, i) => list.filter((r) => r.done && r.at).map((r) => ({ ...r, run: runs[i].title }))),
     ...career.filter((r) => r.done && r.at && (r.cat === 'career' || r.id.startsWith('meta'))).map((r) => ({ ...r, run: 'Career' })),
   ].sort((a, b) => b.at.localeCompare(a.at))
   const months = Object.entries(Object.groupBy(events, (e) => new Date(e.at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })))
@@ -299,7 +301,11 @@ export default function Achievements() {
       />
       <Showcase results={results} rarity={computed.rarity} />
       <Rivals ctxs={isAll ? computed.ctxs : [ctx]} names={names} />
-      <AchievementList key={activeId} results={results} rarity={computed.rarity} seen={seen} />
+      <section className="dash-card">
+        <h3>Wall of shame</h3>
+        <FaultScore deaths={(isAll ? computed.ctxs : [ctx]).flatMap((c) => c.dead)} stats={data.stats} names={names} note="Pick whose fault a death was in the run’s graveyard." />
+      </section>
+      <AchievementList key={activeId} names={names} results={results} rarity={computed.rarity} seen={seen} />
       {isAll && <History runs={runs} perRun={computed.perRun} career={results} />}
     </section>
   )

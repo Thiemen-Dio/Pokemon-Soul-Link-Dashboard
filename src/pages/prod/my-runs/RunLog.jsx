@@ -307,7 +307,7 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
                 <span>{rosterById[row[`${p}_pokemon_id`]]?.label ?? '—'}</span>
               </span>
             ), <strong key="name" className="folded-name">{[...new Set(PLAYERS.map((p) => nickname(row, p)))].join(' & ')}</strong>)}
-            <span className="status small-print">{STATUSES.find((s) => s.id === row.status)?.label}</span>
+            <span className="status small-print">{STATUSES.find((s) => s.id === row.status)?.label}{row.status === 'dead' && row.fault && ` · ${names[row.fault]}’s fault`}</span>
             <span />
           </button>
         ) : compact ? (
@@ -416,9 +416,9 @@ function AreaRow({ row, names, gen, options, possible, rosterById, families, enc
           rosterById={rosterById}
           options={options}
           onClose={() => setDying(false)}
-          onSave={(text) => {
+          onSave={(how) => {
             setDying(false)
-            onSave(row, text ? { status: 'dead', died_at: text } : { status: 'dead' })
+            onSave(row, { status: 'dead', ...how })
           }}
         />
       )}

@@ -24,6 +24,20 @@ assert.equal(res['class-bug-catcher'].have, 3)
 assert.equal(res['first-blood'].done, true)
 assert.equal(res.collector.done, false)
 assert.equal(res.collector.have, 3)
+// Whose fault: counted per player, the worst one is named.
+const died = (fault, p1, p2, t) => ({ ...e('x' + t, p1, p2, 'dead', t), fault })
+const guilty = [died('p2', 19, 10, '2026-11-01'), died('p2', 19, 129, '2026-11-03'), died('p1', 10, 19, '2026-11-02'), died(null, 10, 19, '2026-11-04')]
+assert.deepEqual(a.blame(guilty, 2), { have: 2, goal: 2, at: '2026-11-03', who: 'p2', mons: [10, 129] })
+assert.equal(a.blame([died(null, 1, 2, '2026-11-01')], 1).who, null)
+// Sabotage: the better Pokémon (40+ base stats) was the other's; self-sabotage: it was their own.
+const bst = { 19: { bst: 253 }, 10: { bst: 195 }, 129: { bst: 200 } }
+const { sabotage } = await import('../../../soullink/rules.js')
+assert.deepEqual([died('p1', 10, 19, 't'), died('p2', 10, 19, 't'), died('p1', 10, 129, 't'), died(null, 10, 19, 't'), died('p1', 10, 4, 't')].map((r) => sabotage(r, bst)), ['sabotage', 'self', null, null, null])
+const own = Object.fromEntries(a.evaluate(a.RUN_ACHIEVEMENTS, { ...ctx, dead: [died('p2', 19, 10, '2026-11-01')], stats: bst }).map((r) => [r.id, r]))
+assert.deepEqual([own.sabotage.done, own.sabotage.who, own['self-sabotage'].done], [true, 'p2', false])
+const crime = (dead) => a.evaluate(a.RUN_ACHIEVEMENTS, { ...ctx, dead }).find((r) => r.id === 'partners-in-crime')
+assert.equal(crime(guilty).done, true)
+assert.equal(crime(guilty.slice(0, 2)).done, false)
 const riv = Object.fromEntries(a.rivalry(ctx).map((r) => [r.id, r]))
 assert.deepEqual(riv['bug-catcher'].per, { p1: 2, p2: 1 })
 assert.equal(riv['bug-catcher'].holder, 'p1')

@@ -62,6 +62,11 @@ export async function getEncounters(runId) {
   )
 }
 
+/** The deaths in these runs, only what the blame score needs: [{ fault, p1_pokemon_id, p2_pokemon_id }]. */
+export async function getDeaths(runIds) {
+  return runIds.length ? check(await db().from('encounters').select('fault, p1_pokemon_id, p2_pokemon_id').eq('status', 'dead').in('run_id', runIds)) : []
+}
+
 /**
  * Save changes to one area (one linked pair). Creates the row the first time.
  * Only the given fields are written, so two quick edits never overwrite each other.

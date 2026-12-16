@@ -4,7 +4,7 @@
 //
 // An achievement: { id, name, desc, tier, cat, scope: 'run' | 'all', hidden?, icon: { item } | { mon }, check(ctx) → { have, goal, at } }
 // at = when it was unlocked (ISO), worked out from the rows' timestamps when possible.
-import { PLAYERS, areaRows, primaryType } from '../../../soullink/rules.js'
+import { PLAYERS, areaRows, primaryType, sabotage } from '../../../soullink/rules.js'
 import { rosterTypesInGeneration } from '../../../api/pokeapiGraphql.js'
 import { catches } from '../my-runs/data.js'
 
@@ -32,6 +32,14 @@ const count = (times, goal) => { const t = byTime(times); return { have: t.lengt
 const flag = (ok, at = null) => ({ have: ok ? 1 : 0, goal: 1, at: ok ? at : null })
 /** count() for caught Pokémon, plus who earned it (Pokémon ids, oldest first) for the "earned by" sprites. */
 const catchCount = (mons, goal) => ({ ...count(mons.map((m) => m.at), goal), mons: [...mons].sort((a, b) => (a.at ?? '').localeCompare(b.at ?? '')).map((m) => m.id) })
+
+/** Deaths caused by one player, whoever has the most: adds who, and their fallen Pokémon for the "earned by" sprites. */
+export function blame(dead, goal) {
+  const [who, list] = PLAYERS.map((p) => [p, dead.filter((e) => e.fault === p)]).sort((a, b) => b[1].length - a[1].length)[0]
+  return { ...count(list.map((e) => e.updated_at), goal), who: list.length ? who : null, mons: list.map((e) => e[`${who}_pokemon_id`]).filter(Boolean) }
+}
+const thrown = (c, kind) => c.dead.filter((e) => sabotage(e, c.stats) === kind)
+const timesBlamed = (dead, p) => dead.filter((e) => e.fault === p).length
 
 /** Everything one run's achievements need. stats: { [pokemonId]: { bst, legendary } } (may be partial). */
 export function runContext({ run, encounters, rosterById, families, stats = {} }) {
@@ -127,6 +135,16 @@ export const RUN_ACHIEVEMENTS = [
   // Survival
   { id: 'first-blood', cat: 'survival', tier: 'bronze', name: 'It had to happen', desc: 'Lose your first pair', icon: { item: 'revive' },
     check: (c) => count(c.dead.map((e) => e.updated_at), 1) },
+  { id: 'oops', cat: 'survival', tier: 'bronze', name: 'My bad', desc: 'Admit whose fault a death was', icon: { item: 'smoke-ball' },
+    check: (c) => blame(c.dead, 1) },
+  { id: 'partners-in-crime', cat: 'survival', tier: 'bronze', name: 'Partners in crime', desc: 'Both of you have a death to your name', icon: { item: 'destiny-knot' },
+    check: (c) => count(PLAYERS.map((p) => byTime(c.dead.filter((e) => e.fault === p).map((e) => e.updated_at))[0]), 2) },
+  { id: 'serial-killer', cat: 'survival', tier: 'silver', name: 'Serial killer', desc: '5 deaths caused by the same player', icon: { item: 'razor-claw' },
+    check: (c) => blame(c.dead, 5) },
+  { id: 'sabotage', cat: 'survival', tier: 'bronze', name: 'Sabotage!', desc: 'Get your partner’s clearly better Pokémon killed (40+ higher base stat total)', icon: { item: 'metal-powder' },
+    check: (c) => blame(thrown(c, 'sabotage'), 1) },
+  { id: 'self-sabotage', cat: 'survival', tier: 'bronze', name: 'Own goal', desc: 'Throw away your own clearly better Pokémon', icon: { item: 'toxic-orb' },
+    check: (c) => blame(thrown(c, 'self'), 1) },
   { id: 'last-words', cat: 'survival', tier: 'bronze', name: 'Last words', desc: 'Write down how 5 pairs died', icon: { item: 'reaper-cloth' },
     check: (c) => count(c.dead.filter((e) => e.died_at).map((e) => e.updated_at), 5) },
   { id: 'never-forget', cat: 'survival', tier: 'bronze', name: 'Never forget', desc: 'Star a fallen pair in the graveyard', icon: { item: 'sacred-ash' },
@@ -212,6 +230,14 @@ export const ALL_ACHIEVEMENTS = [
     check: (a) => count(a.ctxs.flatMap((c) => c.dead.map((e) => e.updated_at)), 50) },
   { id: 'dead-150', cat: 'career', tier: 'silver', hidden: true, name: 'Professional mourners', desc: '150 fallen pairs over all runs', icon: { item: 'odd-keystone' },
     check: (a) => count(a.ctxs.flatMap((c) => c.dead.map((e) => e.updated_at)), 150) },
+  { id: 'kills-10', cat: 'career', tier: 'silver', name: 'Natural disaster', desc: '10 deaths caused by the same player over all runs', icon: { item: 'life-orb' },
+    check: (a) => blame(a.ctxs.flatMap((c) => c.dead), 10) },
+  { id: 'sabotage-5', cat: 'career', tier: 'silver', name: 'Double agent', desc: '5 sabotages by the same player over all runs', icon: { item: 'black-glasses' },
+    check: (a) => blame(a.ctxs.flatMap((c) => thrown(c, 'sabotage')), 5) },
+  { id: 'self-sabotage-5', cat: 'career', tier: 'silver', name: 'Own worst enemy', desc: '5 self-sabotages by the same player over all runs', icon: { item: 'flame-orb' },
+    check: (a) => blame(a.ctxs.flatMap((c) => thrown(c, 'self')), 5) },
+  { id: 'equally-hopeless', cat: 'career', tier: 'silver', hidden: true, name: 'Equally hopeless', desc: 'A tie: you each caused the same number of deaths, at least 5', icon: { item: 'iron-ball' },
+    check: (a) => { const [x, y] = PLAYERS.map((p) => timesBlamed(a.ctxs.flatMap((c) => c.dead), p)); return flag(x === y && x >= 5) } },
   { id: 'win-1', cat: 'career', tier: 'gold', name: 'Hall of Fame', desc: 'Beat a run', icon: { item: 'master-ball' },
     check: (a) => count(a.runs.filter((r) => r.status === 'won').map((r) => r.updated_at), 1) },
   { id: 'win-3', cat: 'career', tier: 'platinum', name: 'Dynasty', desc: 'Beat 3 runs', icon: { item: 'park-ball' },
