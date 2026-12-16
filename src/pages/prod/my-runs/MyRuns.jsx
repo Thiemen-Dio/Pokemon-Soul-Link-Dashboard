@@ -378,7 +378,7 @@ function RunLab({ run, versions, onStarted, encounters, setEncounters, roster, r
   return (
     <>
       {settingsOpen && <RunSettings run={run} rows={rows} logs={logs} setLog={setLog} onRunChange={onRunChange} onClose={() => setSettingsOpen(false)} me={me} setMe={setMe} />}
-      {starting && <NewVersion run={run} me={me} names={names} onClose={() => setStarting(false)} onStarted={onStarted} />}
+      {starting && <NewVersion run={run} versions={versions} me={me} names={names} onClose={() => setStarting(false)} onStarted={onStarted} />}
       <Category id="cat-now" title={run.title} note={`${gameLabel(run.base_game)} · Pokémon Gen ${gen} · moves Gen ${settings.movesGen}${run.randomized ? ' · Randomized' : ''} · ${names.p1} & ${names.p2}${me ? ` · you are ${names[me]}` : ''}`}
         action={<div className="toolbar">
           {run.newest && run.version && <button type="button" className="chip-button" onClick={() => setStarting(true)}>+ New version</button>}

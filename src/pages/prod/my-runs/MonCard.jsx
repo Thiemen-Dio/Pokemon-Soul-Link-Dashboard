@@ -7,6 +7,7 @@ import { getAbilities, getGames, getLearnset, getMovesInGeneration, rosterTypesI
 import TypeBadge from './TypeBadge.jsx'
 import PokemonDetail from '../pokedex/PokemonDetail.jsx'
 import CategoryIcon from './CategoryIcon.jsx'
+import DeathDialog from '../../../components/DeathDialog.jsx'
 import { gameStats, getHoldItems, getMonStats, getNextEvolutions, logMon, nickname, runSettings, sameName } from './data.js'
 import { HELD_ITEMS, NATURES, STAT_KEYS, itemLabel, itemSprite, withBuild } from './items.js'
 
@@ -166,6 +167,7 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
   const closeItems = useMemo(() => () => setItemsOpen(false), [])
   useClickOutside(itemRef, closeItems, itemsOpen)
   const [confirmEvo, setConfirmEvo] = useState(null)
+  const [dying, setDying] = useState(false)
 
   if (!id) return <div className="mon-card"><span className="mon-owner">{names[player]}</span><p className="status">Not caught yet.</p></div>
 
@@ -216,6 +218,7 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
           <div className="mon-card-title">
             <strong className="mon-card-name">{nick || entry?.label}</strong>
             <button type="button" className="chip-button dex-button" onClick={() => setDexOpen(id)}>Pokédex</button>
+            {(row.status === 'team' || row.status === 'box') && <button type="button" className="chip-button dex-button" onClick={() => setDying(true)} title="Mark this pair as dead">💀 Died</button>}
           </div>
           {nick && <span className="status small-print">{entry?.label}</span>}
           <span className="types">{types.map((t) => <TypeBadge key={t} type={t} small />)}</span>
@@ -225,6 +228,11 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
 
       {/* Opens at the run's game generation (its type chart, typing and moves). */}
       {dexOpen && <PokemonDetail id={dexOpen} gen={gen} onSelect={setDexOpen} onClose={() => setDexOpen(null)} />}
+
+      {dying && (
+        <DeathDialog row={row} names={names} rosterById={rosterById} options={Object.values(rosterById)} onClose={() => setDying(false)}
+          onSave={(how) => { setDying(false); onSave(row, { status: 'dead', ...how }) }} />
+      )}
 
       <div className="build-pair">
       {gen >= 3 && (

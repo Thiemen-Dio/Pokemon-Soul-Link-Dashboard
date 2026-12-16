@@ -9,6 +9,9 @@ const RELEASES = [
     compare: [
       ['When a pair is complete', 'The route closed right away and the page jumped', 'It stays open, in place, until you click “Next route”'],
       ['Nicknames', 'One per player, or one per pair for the whole run', 'One between the two Pokémon, with “+ Second nickname” for any pair'],
+      ['Starters in a new version', 'No nickname yet', 'Keep the nickname they had last'],
+      ['New pair, no shared types', 'Add it to the team planner yourself', 'Takes a free slot by itself'],
+      ['Marking a pair as dead', 'Only in the run log', 'Also “💀 Died” on its card in the team planner and the PC box'],
       ['When a pair dies', 'Only how it happened', 'Also whose fault it was'],
     ],
     sections: [
@@ -18,7 +21,7 @@ const RELEASES = [
       },
       {
         title: 'Filling in together',
-        points: ['You see your partner’s catch and nickname come in while you type, without losing yours.', 'A pair that still misses one Pokémon stays the next route.', 'A new pair goes straight into a free slot of the team planner.'],
+        points: ['You see your partner’s catch and nickname come in while you type, without losing yours.', 'A pair that still misses one Pokémon stays the next route.', 'A new pair goes straight into a free slot of the team planner, if it shares no primary type with the plan.'],
       },
     ],
   },

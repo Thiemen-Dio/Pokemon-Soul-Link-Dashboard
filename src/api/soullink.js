@@ -33,9 +33,22 @@ export function findRun(runs, key) {
   return runs.find((r) => r.id === key) ?? named.find((r) => r.mine) ?? named[0]
 }
 
-/** Start a run's next version. Returns its id (or the newest version's, if your partner was first), null when the run isn't yours. */
-export async function newVersion(runId) {
-  return check(await db().rpc('new_version', { run: runId }))
+/** The nicknames the starters had last, in the newest version that named them: { p1_nickname, p2_nickname }, or null. */
+export async function getStarterNames(versions) {
+  const rows = check(await db().from('encounters').select('run_id, p1_nickname, p2_nickname').eq('area', 'Starter').in('run_id', versions.map((v) => v.id)))
+  const last = [...versions].reverse().map((v) => rows.find((r) => r.run_id === v.id)).find((r) => r?.p1_nickname || r?.p2_nickname)
+  return last ? { p1_nickname: last.p1_nickname || last.p2_nickname, p2_nickname: last.p2_nickname || last.p1_nickname } : null
+}
+
+/**
+ * Start a run's next version, with the starters' nicknames filled in (see getStarterNames).
+ * Returns its id (or the newest version's, if your partner was first), null when the run isn't yours.
+ */
+export async function newVersion(runId, starterNames) {
+  const id = check(await db().rpc('new_version', { run: runId }))
+  // ignoreDuplicates: your partner may have started it and filled in a starter already.
+  if (id && starterNames) check(await db().from('encounters').upsert({ run_id: id, area: 'Starter', sort_order: 10, ...starterNames }, { onConflict: 'run_id,area', ignoreDuplicates: true }))
+  return id
 }
 
 /** Become a run's partner with its invite code. Returns the run id, or null when the link is wrong or used. */

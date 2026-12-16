@@ -40,13 +40,6 @@ export default function TeamPlanner({ run, gen, names, rows, encounters, rosterB
 
   // Start from the run's real team.
   const [slots, setSlots] = useState(() => pad(alive.filter((r) => r.status === 'team').map((r) => r.area)))
-  // A pair that joins the team takes a free slot.
-  const onTeam = alive.filter((r) => r.status === 'team').map((r) => r.area)
-  const [seen, setSeen] = useState(onTeam)
-  if (onTeam.join() !== seen.join()) {
-    setSeen(onTeam)
-    setSlots((s) => pad([...s.filter(Boolean), ...onTeam.filter((a) => !seen.includes(a) && !s.includes(a))]))
-  }
   const [pins, setPins] = useState(() => new Set())
   const [picking, setPicking] = useState(null)
   // Hard lock on shared primary types: a pair that clashes with one above it is taken off the plan
@@ -80,6 +73,19 @@ export default function TeamPlanner({ run, gen, names, rows, encounters, rosterB
   const fill = (t) => { setSlots(pad(t.map((p) => p.area))); setPicking(null); setLockedOut([]) }
   // Suggestions: a strategy gives a few different teams to flip through, best first.
   const [options, setOptions] = useState(null) // { strategy, list, i }
+  // A new pair (or one that joins the team) takes a free slot when its types fit the plan; a dead one gives its slot back.
+  const living = alive.flatMap((r) => (r.status === 'team' ? [r.area, `${r.area}|team`] : [r.area]))
+  const [seen, setSeen] = useState(living)
+  if (living.join() !== seen.join()) {
+    setSeen(living)
+    const plan = slots.filter((a) => a && byArea[a])
+    for (const { area } of alive) {
+      const isNew = [area, `${area}|team`].some((k) => living.includes(k) && !seen.includes(k))
+      if (isNew && !plan.includes(area) && plan.length < TEAM_SLOTS && fits(plan.map((a) => byArea[a]), byArea[area])) plan.push(area)
+    }
+    setSlots(pad(plan))
+    setOptions(null) // worked out with the old pairs
+  }
   // Each option also hands out the unpinned items where they help that team most.
   // 'best' = best all-round over every strategy; its items are handed out for the balanced score.
   const suggest = (strategy) => {
