@@ -210,7 +210,7 @@
 .overlay-strip.light { background: rgb(255 255 255 / 0.9); color: #18202c; }
 .toolbar .level-filter { flex: 0 0 7.5rem; }
 
-@media (prefers-color-scheme: dark) { .home-hero { background: #262e40; } }
+:root[data-theme='dark'] .home-hero { background: #262e40; }
 .dash-card code { font-size: 0.8rem; word-break: break-all; }
 .attack-title { margin-top: 1.25rem; }
 
@@ -478,7 +478,7 @@ button.move-block.empty:hover:not(:disabled) { border-color: var(--accent); colo
 .current-runs .home-hero { margin-bottom: 0; }
 .slide-nav button { width: 0.7rem; height: 0.7rem; padding: 0; border: 0; border-radius: 50%; background: var(--border-strong); cursor: pointer; }
 .slide-nav button.on { background: #1b2130; }
-@media (prefers-color-scheme: dark) { .slide-nav button.on { background: #262e40; outline: 1px solid var(--border-strong); } }
+:root[data-theme='dark'] .slide-nav button.on { background: #262e40; outline: 1px solid var(--border-strong); }
 
 /* Next route: compact Pokémon chips and "Skip route" */
 .mon-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }

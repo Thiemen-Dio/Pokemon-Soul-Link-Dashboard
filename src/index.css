@@ -18,19 +18,18 @@
   background: var(--bg);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12151b;
-    --surface: #1b1f27;
-    --text: #e9ecf1;
-    --muted: #98a1ae;
-    --border: #2a303a;
-    --border-strong: #3a414d;
-    --track: #242932;
-    --field: #222731;
-    --accent: #f0544a;
-    color-scheme: dark;
-  }
+/* data-theme is set in index.html: the choice made with the header button, else the device's setting. */
+:root[data-theme='dark'] {
+  --bg: #12151b;
+  --surface: #1b1f27;
+  --text: #e9ecf1;
+  --muted: #98a1ae;
+  --border: #2a303a;
+  --border-strong: #3a414d;
+  --track: #242932;
+  --field: #222731;
+  --accent: #f0544a;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -619,6 +618,10 @@ h5 { margin: 0.9rem 0 0.3rem; font-size: 0.9rem; }
 .primary-button:hover { filter: brightness(1.08); }
 .primary-button:disabled { opacity: 0.5; cursor: default; filter: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Light/dark button (header): shows what you switch to. */
+.theme-button svg { display: block; }
+:root[data-theme='dark'] .theme-button .moon, :root:not([data-theme='dark']) .theme-button .sun { display: none; }
 
 /* Log out (header) */
 .logout { border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.85rem; padding: 0.4rem 0.6rem; border-radius: 8px; cursor: pointer; }

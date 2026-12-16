@@ -3,16 +3,34 @@ import { Link } from 'react-router-dom'
 
 const RELEASES = [
   {
+    name: 'Prod patch 4',
+    date: '16 December 2026',
+    summary: 'A button in the menu to switch between light and dark.',
+    compare: [
+      ['Light or dark', 'Always followed your device’s setting', 'Your own choice with the moon or sun button in the menu'],
+    ],
+    sections: [
+      {
+        title: 'Light and dark',
+        points: ['Your choice is remembered on that device only. Until you pick one, the site still follows your device.'],
+      },
+    ],
+  },
+  {
     name: 'Prod patch 3',
     date: '16 December 2026',
-    summary: 'The site is ready to be hosted online, so partners can join from their own device.',
+    summary: 'The dashboard is online: open it on any device and log in.',
     compare: [
-      ['Where it runs', 'Only on the PC it was made on', 'Also as an online website'],
+      ['Where it runs', 'Only on the PC it was made on', 'A website for everyone with an account'],
+      ['Playing together', 'Your partner needed their own copy', 'Your partner joins with an invite link and logs in'],
     ],
     sections: [
       {
         title: 'Online site',
-        points: ['The menu and pages online show only finished features.'],
+        points: [
+          'Your runs are the same everywhere: the website and the local version use the same database.',
+          'Copy invite and overlay links from the website, so they work on other devices.',
+        ],
       },
     ],
   },

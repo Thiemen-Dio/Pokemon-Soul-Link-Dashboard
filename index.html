@@ -7,6 +7,19 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Soul Link Dashboard</title>
+    <script>
+      // Light or dark, set before anything is drawn: your own choice on this device, else the device's setting.
+      {
+        const dark = matchMedia('(prefers-color-scheme: dark)')
+        const apply = () => {
+          let choice
+          try { choice = localStorage.getItem('dash-theme') } catch { /* not remembered */ }
+          document.documentElement.dataset.theme = choice ?? (dark.matches ? 'dark' : 'light')
+        }
+        apply()
+        dark.addEventListener('change', apply)
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
