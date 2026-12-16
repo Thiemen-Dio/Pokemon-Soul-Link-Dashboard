@@ -7,7 +7,7 @@ import { getAbilities, getGames, getLearnset, getMovesInGeneration, rosterTypesI
 import TypeBadge from './TypeBadge.jsx'
 import PokemonDetail from '../pokedex/PokemonDetail.jsx'
 import CategoryIcon from './CategoryIcon.jsx'
-import { getHoldItems, getMonStats, getNextEvolutions, nickname, runSettings } from './data.js'
+import { gameStats, getHoldItems, getMonStats, getNextEvolutions, logMon, nickname, runSettings, sameName } from './data.js'
 import { HELD_ITEMS, NATURES, STAT_KEYS, itemLabel, itemSprite, withBuild } from './items.js'
 
 const STAT_LABELS = { hp: 'HP', attack: 'Atk', defense: 'Def', 'special-attack': 'SpA', 'special-defense': 'SpD', speed: 'Spe' }
@@ -75,22 +75,33 @@ function MoveInfo({ move }) {
   )
 }
 
-/** Abilities this Pokémon can have in the run's generation (none before Gen 3, hidden ones from Gen 5). */
-function useAbilityOptions(id, gen) {
+/**
+ * Abilities this Pokémon can have: the ones in the player's randomizer log (fromLog = [slot 1, slot 2, hidden]),
+ * else the normal ones in the run's generation (none before Gen 3, hidden ones from Gen 5).
+ */
+function useAbilityOptions(id, gen, fromLog) {
   const [list, setList] = useState(null)
   useEffect(() => {
     let live = true
     if (gen < 3) { setList([]); return }
+    const names = fromLog?.filter((n, i) => n && fromLog.indexOf(n) === i)
+    if (names?.length) {
+      getAbilities().catch(() => []).then((all) => live && setList(names.map((n) => {
+        const a = all.find((x) => sameName(x.name, n))
+        return { name: a?.name ?? n, short: a?.short ?? '', hidden: fromLog.indexOf(n) === 2 }
+      })))
+      return () => { live = false }
+    }
     getAbilities().then((all) => live && setList(all.flatMap((a) => {
       const hit = a.pokemon.find((p) => p.id === id)
       return hit && a.generation <= gen && (!hit.hidden || gen >= 5) ? [{ name: a.name, short: a.short, hidden: hit.hidden }] : []
     }).sort((a, b) => a.hidden - b.hidden))).catch(() => live && setList([]))
     return () => { live = false }
-  }, [id, gen])
+  }, [id, gen, fromLog])
   return list
 }
 
-export default function MonCard({ run, row, player, names, rosterById, chart, onSave, picked, settings = runSettings(run) }) {
+export default function MonCard({ run, row, player, names, rosterById, chart, onSave, picked, logs, settings = runSettings(run) }) {
   // gen = the game (items, natures); monGen = what the Pokémon follow (typing, abilities, learnsets).
   const gen = run.generation
   const { monGen, movesGen } = settings
@@ -103,13 +114,19 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
   const types = entry ? rosterTypesInGeneration(entry, monGen) : []
   const nick = nickname(row, player, settings)
 
-  const [stats, setStats] = useState(null)
+  const [normal, setNormal] = useState(null)
   useEffect(() => {
     let live = true
-    setStats(null)
-    if (id) getMonStats([id]).then((s) => live && setStats(s[id])).catch(() => {})
+    setNormal(null)
+    if (id) getMonStats([id]).then((s) => live && setNormal(s[id])).catch(() => {})
     return () => { live = false }
   }, [id])
+  // A randomized game has its own base stats and abilities: they come from this player's log.
+  const log = logs?.[player]
+  const own = logMon(log, entry)
+  const stats = gameStats(normal, log, entry)
+  const changed = run.rules?.randomizer
+  const needsLog = !own && changed && (changed.stats !== 'Unchanged' || changed.abilities !== 'Unchanged')
   const [evos, setEvos] = useState([])
   const dex = entry?.dex
   useEffect(() => {
@@ -117,7 +134,7 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
     getNextEvolutions([dex]).then((e) => setEvos((e[dex] ?? []).filter((x) => x.generation <= gen))).catch(() => setEvos([]))
   }, [dex, gen])
   const moveOptions = useMoveOptions(run, id, monGen, movesGen)
-  const abilities = useAbilityOptions(id, monGen)
+  const abilities = useAbilityOptions(id, monGen, own?.abilities)
   // Until moves are set, it starts with its level 1 moves.
   const starting = build.moves === undefined && moveOptions?.starting?.length > 0
   // Saved moves show with this run's move generation (power, type, category).
@@ -181,8 +198,9 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
   const itemBoost = HELD_ITEMS[build.item]?.boost ?? {}
   const [natUp, natDown] = NATURES[build.nature] ?? []
   // The ability it has: the saved one, or the only one it can have.
-  const ability = build.ability ?? (abilities?.filter((a) => !a.hidden).length === 1 ? abilities[0].name : null)
-  const abilityInfo = abilities?.find((a) => a.name === ability)
+  // A saved one it can't have (picked before the log was there) doesn't count.
+  const abilityInfo = abilities?.find((a) => a.name === build.ability) ?? (abilities?.filter((a) => !a.hidden).length === 1 ? abilities[0] : undefined)
+  const ability = abilityInfo?.name ?? null
   const matchups = chart && types.length ? defensiveMatchups(chart, types) : []
   const weak = matchups.filter((m) => m.multiplier > 1)
   const resist = matchups.filter((m) => m.multiplier < 1)
@@ -223,7 +241,7 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
 
       {abilities?.length > 0 && (
         <div className="build-part">
-          <span className="mini-label">Ability</span>
+          <span className="mini-label">Ability{own && ' · from the log'}</span>
           <select className="ability-select" value={ability ?? ''} aria-label="Ability" onChange={(e) => saveBuild({ ability: e.target.value || null })}>
             {!ability && <option value="">Pick its ability…</option>}
             {abilities.map((a) => <option key={a.name} value={a.name}>{displayName(a.name)}{a.hidden ? ' (hidden)' : ''}</option>)}
@@ -251,7 +269,8 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
         </div>
       )}
 
-      <span className="mini-label">Stats</span>
+      <span className="mini-label">Base stats{own && ` · from the log${normal && normal.bst !== own.stats.bst ? ` (normally ${normal.bst} in total)` : ''}`}</span>
+      {needsLog && <p className="rule-warning">These are the normal game’s stats and abilities. Upload {names[player]}’s randomizer log in ⚙ Settings{log && ' again'} to see the randomized ones.</p>}
       {eff ? (
         <table className="stats">
           <tbody>

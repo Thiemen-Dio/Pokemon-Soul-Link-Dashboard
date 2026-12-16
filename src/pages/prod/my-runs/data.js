@@ -170,9 +170,15 @@ export function parseRandomizerLog(text) {
   return [...starterSet, ...sets]
 }
 
-/** The areas in a log, in log order: "Route 2, Table 1 (Day)" and "Route 2, Table 2 (Night)" are one area, "Route 2". */
+// How a set's Pokémon are met, as the randomizer writes it after the area name ("Route 1 Surfing"), per game generation.
+const HOW_MET = new RegExp(`(?:, Table \\d+.*| (?:(?:Morning|Day|Night) )?(?:${[
+  'Grass/Cave(?: \\(.*\\))?', 'Surf(?:ing)?(?: Spots)?', '(?:Night )?Fishing(?: Spots| Swarm| Replacement)?', '(?:Old|Good|Super) Rod', 'Rock Smash', 'Headbutt',
+  'Doubles Grass', 'Shaking Spots', 'Long Grass', 'Rough Terrain/Tall Grass', '(?:Yellow|Red|Purple) Flowers', '(?:Common|Uncommon|Rare) Horde', 'Swarms?(?:/Radar/GBA)?', '\\S+ Radio',
+].join('|')}))$`)
+
+/** The areas in a log, in log order. One area = one encounter: "ROUTE 1 Grass/Cave" and "ROUTE 1 Surfing" are both "ROUTE 1". */
 export function logAreas(sets) {
-  return [...new Set(sets.map((s) => s.name.replace(/, Table \d+.*$/, '')))].filter((a) => a !== 'Starter')
+  return [...new Set(sets.map((s) => s.name.replace(HOW_MET, '')))].filter((a) => a !== 'Starter')
 }
 
 // The randomizer shortens forms: "Vulpix-A" = Alolan Vulpix, "Rotom-W" = Wash Rotom (counted as Rotom).
@@ -187,7 +193,10 @@ export function logSetsFor(area, sets) {
   return sets.filter((s) => { const n = words(s.name); return n === a || n.startsWith(`${a} `) })
 }
 
-/** An area's Pokémon from the log, shaped like getAreaEncounters (where = the set, e.g. "Grass/Cave"). */
+/**
+ * An area's Pokémon from the log, shaped like getAreaEncounters. where = every way to meet it ("Grass/Cave, Surfing"),
+ * spots = its levels per way: { 'Grass/Cave': { min, max } } (Gen 7's numbered tables count as one).
+ */
 export function logEncounters(area, sets, roster) {
   const bySlug = {}
   for (const e of roster) bySlug[squash(e.name)] ??= e // species come before forms, so they win
@@ -197,14 +206,55 @@ export function logEncounters(area, sets, roster) {
     for (const m of s.mons) {
       const e = logSlugs(m.name).map((k) => k && bySlug[k]).find(Boolean)
       if (!e) continue
-      const x = (byMon[e.id] ??= { id: e.id, name: e.name, dex: e.dex, min: 99, max: 0, methods: {}, where: new Set() })
-      x.min = Math.min(x.min, m.min)
-      x.max = Math.max(x.max, m.max)
+      const x = (byMon[e.id] ??= { id: e.id, name: e.name, dex: e.dex, min: 99, max: 0, methods: {}, where: new Set(), spots: {} })
+      for (const range of [x, (x.spots[/^Table /.test(where) ? '' : where] ??= { min: 99, max: 0 })]) {
+        range.min = Math.min(range.min, m.min)
+        range.max = Math.max(range.max, m.max)
+      }
       x.where.add(where)
     }
   }
   return Object.values(byMon).map((m) => ({ ...m, where: [...m.where].join(', ') }))
 }
+
+const LOG_STATS = { hp: ['HP'], attack: ['ATK'], defense: ['DEF'], 'special-attack': ['SATK', 'SPEC'], 'special-defense': ['SDEF', 'SPEC'], speed: ['SPD', 'SPE'] }
+
+/**
+ * The "--Pokemon Base Stats & Types--" table of a log: { bulbasaur: { stats: { hp, …, bst }, abilities: ['arenatrap', 'suctioncups'] } }.
+ * Abilities keep their slot: the third one is the hidden ability, '' = none.
+ */
+export function parseLogMons(text) {
+  const lines = text.split(/\r?\n/)
+  const at = lines.findIndex((l) => l.startsWith('NUM|NAME') && /\|\s*HP\|/.test(l))
+  if (at < 0) return {}
+  const cells = (line) => line.split('|').map((c) => c.trim())
+  const head = cells(lines[at])
+  const statAt = Object.entries(LOG_STATS).map(([stat, names]) => [stat, head.findIndex((h) => names.includes(h))])
+  const out = {}
+  for (const line of lines.slice(at + 1)) {
+    const row = cells(line)
+    if (!/^\d+$/.test(row[0])) break
+    const stats = Object.fromEntries(statAt.map(([stat, i]) => [stat, Number(row[i])]))
+    if (Object.values(stats).some(Number.isNaN)) continue
+    stats.bst = Object.values(stats).reduce((a, b) => a + b, 0)
+    out[squash(row[1])] = { stats, abilities: head.flatMap((h, i) => (h.startsWith('ABILITY') ? [squash(row[i] ?? '')] : [])) }
+  }
+  return out
+}
+
+/** How one Pokémon is in a player's own game: { stats, abilities } from their log, or null when it isn't in there. */
+export function logMon(log, entry) {
+  return (entry && log?.mons?.[squash(entry.name.replace(/-alola$/, '-a'))]) || null
+}
+
+/** Base stats in this player's game: the log's if it has them, else the normal game's. */
+export function gameStats(normal, log, entry) {
+  const own = logMon(log, entry)
+  return own ? { ...normal, ...own.stats } : normal
+}
+
+/** A name from the log ("suctioncups") and one from PokeAPI ("suction-cups") are the same. */
+export const sameName = (a, b) => squash(a) === squash(b)
 
 const HELD_CATEGORIES = ['held-items', 'choice', 'bad-held-items', 'plates', 'species-specific', 'type-enhancement', 'scarves', 'jewels', 'mega-stones', 'effort-training', 'training']
 let holdItems = null

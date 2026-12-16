@@ -1,4 +1,4 @@
-// Checks migration 005's access rules on a throwaway in-memory Postgres (never the real database).
+// Checks the access rules (migration 005) and run versions (006) on a throwaway in-memory Postgres (never the real database).
 // Run: npm i --no-save @electric-sql/pglite && node supabase/own-runs.check.mjs supabase/migrations
 import { PGlite } from '@electric-sql/pglite'
 import { readFileSync } from 'node:fs'
@@ -29,6 +29,8 @@ insert into encounters(run_id,area) select id,'Route 1' from runs;
 insert into achievement_unlocks values ('career','win-1');`)
 await db.exec(mig('005_own_runs.sql')); await db.exec(mig('005_own_runs.sql')) // twice: safe to repeat
 for (const line of mig('005_own_runs.sql').split('\n').filter((l) => /^--\s+update /.test(l))) await db.exec(line.replace(/^--\s+/, '').replaceAll('you@example.com', 'admin@x.nl'))
+
+await db.exec(mig('006_run_versions.sql')); await db.exec(mig('006_run_versions.sql'))
 
 const as = async (who, sql, params = []) => {
   await db.exec(`set role ${who ? 'authenticated' : 'anon'}`)
@@ -69,5 +71,30 @@ await ok('overlay works without login, only with the key, without secrets', asyn
   assert.deepEqual(Object.keys(o).sort(), ['dead', 'name', 'player1_name', 'player2_name', 'team']); assert.equal(o.team.length, 1)
   assert.equal((await as(null, 'select overlay($1) o', [run.id]))[0].o, null)
   await denied(as(null, 'select join_run($1)', [run.invite_code]))
+})
+// ---- versions (migration 006) ----
+let v2
+await ok('every existing run is version 1 of its own series', async () => { const r = await as('admin', 'select version, series_id from runs'); assert.ok(r.every((x) => x.version === 1)); assert.equal(new Set(r.map((x) => x.series_id)).size, r.length) })
+await ok('stranger and visitor cannot start a version', async () => { assert.equal((await as('eve', 'select new_version($1) id', [run.id]))[0].id, null); await denied(as(null, 'select new_version($1)', [run.id])) })
+await ok('partner starts v2: same names, rules, owner and partner, nothing in it, v1 kept as lost', async () => {
+  const before = (await as('ann', 'select * from encounters where run_id=$1', [run.id])).length
+  const id = (await as('bob', 'select new_version($1) id', [run.id]))[0].id
+  const all = await as('ann', 'select * from runs order by version'); v2 = all[1]
+  assert.equal(all.length, 2); assert.equal(v2.id, id); assert.equal(v2.version, 2); assert.equal(v2.series_id, all[0].series_id)
+  for (const k of ['name', 'base_game', 'generation', 'player1_name', 'owner_id', 'partner_id']) assert.equal(v2[k], all[0][k])
+  assert.deepEqual(v2.rules, all[0].rules); assert.deepEqual(all.map((r) => r.status), ['lost', 'active']); assert.notEqual(v2.invite_code, all[0].invite_code)
+  assert.equal((await as('ann', 'select * from encounters where run_id=$1', [v2.id])).length, 0)
+  assert.equal((await as('ann', 'select * from encounters where run_id=$1', [run.id])).length, before)
+})
+await ok('both players pressing the button gives one v2', async () => { assert.equal((await as('ann', 'select new_version($1) id', [run.id]))[0].id, v2.id); assert.equal((await as('ann', 'select id from runs')).length, 2) })
+await ok('each version has its own logs and areas', async () => { await as('ann', `insert into randomizer_logs values ($1,'p2','new','{}')`, [v2.id]); await as('ann', `insert into encounters(run_id,area,status,p1_pokemon_id) values ($1,'Route 1','team',1)`, [v2.id]); assert.equal((await as('bob', 'select * from randomizer_logs')).length, 2) })
+await ok('stranger still sees nothing, website cannot set versions', async () => { assert.equal((await as('eve', 'select * from runs')).length, 0); await denied(as('ann', 'update runs set version=9')); await denied(as('ann', 'update runs set series_id=gen_random_uuid()')) })
+await ok('the old overlay link shows the newest version', async () => { const o = (await as(null, 'select overlay($1) o', [run.overlay_key]))[0].o; assert.deepEqual(o.team.map((t) => t.p1_pokemon_id), [1]); assert.equal((await as(null, 'select overlay(gen_random_uuid()) o'))[0]?.o ?? null, null) })
+await ok('an old invite joins every version and opens the newest', async () => {
+  const [a] = await as('ann', `insert into runs(name,base_game,generation) values ('Solo','emerald',3) returning *`)
+  const b = (await as('ann', 'select new_version($1) id', [a.id]))[0].id
+  assert.equal((await as('bob', 'select join_run($1) id', [a.invite_code]))[0].id, b)
+  assert.equal((await as('bob', `select id from runs where name='Solo'`)).length, 2)
+  assert.equal((await as('eve', 'select join_run($1) id', [(await as('ann', 'select invite_code c from runs where id=$1', [b]))[0].c]))[0].id, null)
 })
 console.log(`${n} checks passed`)

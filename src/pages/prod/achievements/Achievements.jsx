@@ -285,14 +285,14 @@ export default function Achievements() {
       <div className="page-head">
         <h2>Achievements</h2>
         <div className="tabs" role="group" aria-label="Whose achievements">
-          {[...runs].reverse().map((r) => <button key={r.id} type="button" aria-pressed={activeId === r.id} onClick={() => setScope(r.id)}>{r.name}</button>)}
+          {[...runs].reverse().map((r) => <button key={r.id} type="button" aria-pressed={activeId === r.id} onClick={() => setScope(r.id)}>{r.title}</button>)}
           {!guest && <button type="button" aria-pressed={isAll} onClick={() => setScope('all')}>All time</button>}
         </div>
       </div>
       <p className="status small-print">Worked out from the run data and saved online: once unlocked, it stays unlocked for both of you. Hidden ones stay secret until you unlock them.</p>
 
       <TrainerCard
-        title={isAll ? 'Career' : run.name}
+        title={isAll ? 'Career' : run.title}
         subtitle={isAll ? `${runs.length} runs · ${computed.ctxs.reduce((s, c) => s + c.pairs.length, 0)} pairs · ${computed.ctxs.reduce((s, c) => s + c.dead.length, 0)} fallen` : `${gameLabel(run.base_game)} · ${ctx.pairs.length} pairs · ${ctx.dead.length} fallen · ${run.status === 'won' ? 'beaten' : run.status === 'lost' ? 'lost' : 'in progress'}`}
         results={results}
         names={names}

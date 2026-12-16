@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { updateRun } from '../../../api/soullink.js'
 import { PLAYERS } from '../../../soullink/rules.js'
-import { logSetsFor, parseLogEvolutions, parseRandomizerLog, readMe, runSettings, writeMe } from './data.js'
+import { logSetsFor, parseLogEvolutions, parseLogMons, parseRandomizerLog, runSettings } from './data.js'
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX']
 const GENS = [1, 2, 3, 4, 5, 6, 7, 8, 9]
@@ -22,12 +22,12 @@ export function GenFields({ monGen, movesGen, onChange }) {
   )
 }
 
-/** Read a randomizer log file into { file, sets, evos }, or throw with a readable reason. */
+/** Read a randomizer log file into { file, sets, evos, mons }, or throw with a readable reason. */
 export async function readLogFile(file) {
   const text = await file.text()
   const sets = parseRandomizerLog(text)
   if (sets.length === 0) throw new Error('No “--Wild Pokemon--” section in this file. Is it a Universal Pokémon Randomizer ZX log, with wild Pokémon randomized?')
-  return { file: file.name, sets, evos: parseLogEvolutions(text) }
+  return { file: file.name, sets, evos: parseLogEvolutions(text), mons: parseLogMons(text) }
 }
 
 export default function RunSettings({ run, rows, logs, setLog, onRunChange, onClose, me, setMe }) {
@@ -70,14 +70,14 @@ export default function RunSettings({ run, rows, logs, setLog, onRunChange, onCl
     <dialog ref={ref} className="setup-dialog" onCancel={onClose} onClose={onClose}>
       <form onSubmit={save}>
         <header className="setup-head">
-          <h3>Settings · {run.name}</h3>
+          <h3>Settings · {run.title}</h3>
           <button type="button" className="close" onClick={onClose} aria-label="Close">×</button>
         </header>
 
         <section className="setup-step">
           <h4>You</h4>
           <div className="form-grid">
-            <label>On this device I am<select value={me ?? ''} onChange={(e) => { writeMe(run.id, e.target.value || null); setMe(e.target.value || null) }}>
+            <label>On this device I am<select value={me ?? ''} onChange={(e) => setMe(e.target.value || null)}>
               <option value="">Not set (edit both players)</option>
               {PLAYERS.map((p) => <option key={p} value={p}>{run[p === 'p1' ? 'player1_name' : 'player2_name']}</option>)}
             </select></label>
@@ -136,6 +136,7 @@ export default function RunSettings({ run, rows, logs, setLog, onRunChange, onCl
               {missing.length > 0 && ` No match (gifts, starters or different names): ${missing.join(', ')}.`}
             </p>
           )}
+          {log && !log.mons && <p className="rule-warning">This log was uploaded before the site could read base stats and abilities. Upload the same file again to see them on the Pokémon cards.</p>}
           {partner && <p className="status small-print">{names[partner]}: {logs[partner] ? logs[partner].file : 'no log uploaded yet'}.</p>}
           <p className="status small-print">The .log from Universal Pokémon Randomizer ZX. Saved online (applies straight away): each of you sees the Pokémon of your own game, on any device.</p>
         </section>

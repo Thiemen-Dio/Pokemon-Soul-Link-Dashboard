@@ -1,15 +1,16 @@
 // My runs: the runs overview, the home page parts, and one run's page (planner, run log, PC box, team, story, scouting, share).
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { chartForGeneration, defensiveMatchups, displayName, getTypeData, spriteUrl, TYPE_COLORS } from '../../../api/pokeapi.js'
 import { getEvolutionFamilies, getGames, getLearnset, getMoves, getTypeRoster, rosterTypesInGeneration } from '../../../api/pokeapiGraphql.js'
-import { findRun, getEncounters, getRandomizerLogs, getRuns, saveEncounter, saveRandomizerLog, subscribeToLogs, subscribeToRun } from '../../../api/soullink.js'
+import { findRun, getEncounters, getRandomizerLogs, getRuns, saveEncounter, saveRandomizerLog, subscribeToLogs, subscribeToRun, versionsOf } from '../../../api/soullink.js'
 import { gameLabel } from '../../../api/games.js'
 import TypeBadge from './TypeBadge.jsx'
 import { Run } from './RunLog.jsx'
 import { PLAYERS, TEAM_SIZE, areaRows, primaryType, teamClash } from '../../../soullink/rules.js'
-import { GIFTS, LEVEL_CAPS, catches, getAreaEncounters, getNextEvolutions, locationSlug, logAreas, logEncounters, logEvolution, nickname, readMe, runSettings, teamPrimaryTypes, timeAgo, versionOf } from './data.js'
+import { GIFTS, LEVEL_CAPS, catches, getAreaEncounters, getNextEvolutions, locationSlug, logAreas, logEncounters, logEvolution, nickname, readMe, runSettings, teamPrimaryTypes, timeAgo, versionOf, writeMe } from './data.js'
 import RunSettings from './RunSettings.jsx'
+import NewVersion from './NewVersion.jsx'
 import { STARTERS } from '../../../components/starters.js'
 import PcBox from './PcBox.jsx'
 import NewRunButton from './RunSetup.jsx'
@@ -79,12 +80,13 @@ export default function MyRuns() {
       {runs.length === 0 && <p className="status">No runs yet. Start one with “New run”, or open the invite link your partner sent you.</p>}
       <ul className="run-cards">
         {runs.map((r, i) => {
+          if (!r.newest) return null // older versions are on the run's own page
           const rows = areaRows(r.base_game, byRun[i])
           return (
             <li key={r.id}>
               <Link to={runLink(r)} className="run-card">
                 <span className={`run-state ${r.status}`}>{RUN_STATE[r.status]}</span>
-                <strong>{r.name}</strong>
+                <strong>{r.title}</strong>
                 <span className="status small-print">{gameLabel(r.base_game)}{r.randomized ? ' · Randomized' : ''} · {r.player1_name} & {r.player2_name}</span>
                 <span className="run-card-team">
                   {rows.filter((x) => x.status === 'team').map((x) => <Mon key={x.area} id={x.p1_pokemon_id} size={32} />)}
@@ -129,7 +131,7 @@ export function CurrentRuns() {
         <div className="slide-nav" aria-label="Runs in progress">
           {live.map((x, n) => (
             <button key={x.run.id} type="button" className={n === i ? 'on' : ''} onClick={() => setAt(n)}
-              aria-label={x.run.name} aria-current={n === i} title={`${x.run.name} · updated ${timeAgo(x.last)}`} />
+              aria-label={x.run.title} aria-current={n === i} title={`${x.run.title} · updated ${timeAgo(x.last)}`} />
           ))}
         </div>
       )}
@@ -161,7 +163,7 @@ export function RunsOverview() {
                   <span className="news-mons"><Mon id={e.p1_pokemon_id} size={40} /><Mon id={e.p2_pokemon_id} size={40} /></span>
                   <span>
                     <strong>{e.area}</strong>: {PLAYERS.map((p) => e[`${p}_nickname`] || monName(e[`${p}_pokemon_id`], rosterById)).join(' & ')} {NEWS_VERB[e.status]}
-                    <span className="status small-print"> · {e.run.name}</span>
+                    <span className="status small-print"> · {e.run.title}</span>
                   </span>
                   <span className="status small-print">{timeAgo(e.updated_at)}</span>
                 </li>
@@ -215,7 +217,7 @@ function HomeHero({ run, encounters }) {
     <Link to={runLink(run)} className="home-hero">
       <div>
         <span className="status small-print">{run.status === 'active' ? 'Playing now' : RUN_STATE[run.status]} · {gameLabel(run.base_game)}</span>
-        <strong className="hero-name">{run.name}</strong>
+        <strong className="hero-name">{run.title}</strong>
         <div className="hero-progress" style={{ '--p': rows.length ? used / rows.length : 0 }} title={`${used} of ${rows.length} areas`} />
         <span className="status small-print">{used} of {rows.length} areas · next: {next?.area ?? 'none left'}{boss ? ` · next boss ${boss[0]} (cap ${boss[2]})` : ''}</span>
       </div>
@@ -247,7 +249,9 @@ export function RunPage() {
   const { roster, rosterById, families, error: dataError } = usePokemonData()
   const [runs, setRuns] = useState(null)
   const [encounters, setEncounters] = useState(null)
-  const [error, setError] = useState('')
+  const [error, setError] = useState('') // the run can't be shown
+  const [notice, setNotice] = useState(null) // { id, text }: something on that run didn't work out, or went to the PC
+  const navigate = useNavigate()
   const loadRuns = useCallback(() => getRuns().then(setRuns), [])
   useEffect(() => { loadRuns().catch((e) => setError(e.message)) }, [loadRuns])
   const run = runs && findRun(runs, runName)
@@ -262,15 +266,26 @@ export function RunPage() {
     return subscribeToRun(runId, () => { load(); loadRuns().catch(() => {}) })
   }, [runId, load, loadRuns])
 
+  const onError = useCallback((text) => setNotice({ id: runId, text }), [runId])
+
   if (error) return <p className="status error">{error}</p>
   if (!runs) return <p className="status">Loading…</p>
   if (!run) return <p className="status">This run doesn’t exist, or it isn’t yours. <Link to="/my-runs">All runs</Link></p>
+  const versions = versionsOf(run, runs)
   return (
     <section className="dash-page">
       <div className="run-top">
         <Link to="/my-runs" className="new-run-button back-run"><span className="new-run-plus" aria-hidden="true">←</span><strong>My runs</strong></Link>
         <Link to={`/achievements/${run.id}`} className="ach-icon-link" title={`${run.name} achievements`} aria-label={`${run.name} achievements`}>🏆</Link>
       </div>
+      {versions.length > 1 && (
+        <div className="toolbar">
+          <div className="tabs" role="group" aria-label="Versions of this run">
+            {versions.map((v) => <button key={v.id} type="button" aria-pressed={v.id === run.id} onClick={() => navigate(runLink(v))}>v{v.version}{v.status !== 'active' && <span className="tab-count">{RUN_STATE[v.status]}</span>}</button>)}
+          </div>
+          {!run.newest && <span className="status small-print">You’re looking at an older version. <Link to={runLink(versions.at(-1))}>Go to v{versions.at(-1).version}</Link></span>}
+        </div>
+      )}
       <nav className="dash-jump" aria-label="Sections">
         {SECTIONS.map(([group, items]) => (
           <div key={group} className="jump-group">
@@ -280,18 +295,21 @@ export function RunPage() {
         ))}
       </nav>
       {(dataError) && <p className="status error">{dataError}</p>}
+      {notice?.id === run.id && notice.text && <p className="rule-warning" role="alert">{notice.text} <button type="button" className="unplace" onClick={() => setNotice(null)} aria-label="Hide">×</button></p>}
       {!encounters ? <p className="status">Loading {run.name}…</p> : (
         <RunLab
           key={run.id}
           run={run}
+          versions={versions}
+          onStarted={async (id, message) => { await loadRuns(); setNotice({ id, text: message }); navigate(`/my-runs/${id}`) }}
           encounters={encounters}
           setEncounters={setEncounters}
           roster={roster}
           rosterById={rosterById}
           families={families}
-          onError={setError}
+          onError={onError}
           onRefresh={load}
-          onRunChange={(r) => setRuns((list) => list.map((x) => (x.id === r.id ? r : x)))}
+          onRunChange={(r) => setRuns((list) => list.map((x) => (x.id === r.id ? { ...x, ...r } : x)))}
         />
       )}
     </section>
@@ -304,14 +322,17 @@ const readLocalLog = (runId) => { try { return JSON.parse(localStorage.getItem(`
 // Bosses beaten, per run in this browser. shortcut: not shared between players, store on the run when it matters.
 const readBeaten = (runId) => { try { return Number(localStorage.getItem(`dash-beaten-${runId}`) ?? localStorage.getItem(`test-beaten-${runId}`)) || 0 } catch { return 0 } }
 
-function RunLab({ run, encounters, setEncounters, roster, rosterById, families, onError, onRunChange, onRefresh }) {
+function RunLab({ run, versions, onStarted, encounters, setEncounters, roster, rosterById, families, onError, onRunChange, onRefresh }) {
   const settings = runSettings(run)
   // gen = the generation the Pokémon follow (typing, learnsets); the type chart is the game's own.
   const gen = settings.monGen
   const names = { p1: run.player1_name, p2: run.player2_name }
   const chart = useChart(run.generation)
-  const [me, setMe] = useState(() => readMe(run.id))
+  // Who you are on this device counts for every version of the run.
+  const [me, setMeState] = useState(() => readMe(run.id) ?? versions.map((v) => readMe(v.id)).find(Boolean) ?? null)
+  const setMe = (p) => { setMeState(p); versions.forEach((v) => writeMe(v.id, p)) }
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [starting, setStarting] = useState(false) // the "New version" window
   const [beaten, setBeatenState] = useState(() => readBeaten(run.id))
   const setBeaten = (n) => { setBeatenState(n); try { localStorage.setItem(`dash-beaten-${run.id}`, String(n)) } catch { /* not remembered */ } }
   // Each player's randomizer log, saved online (randomizer_logs). Every player sees their own game's list.
@@ -336,7 +357,7 @@ function RunLab({ run, encounters, setEncounters, roster, rosterById, families, 
   const areasFromLog = useMemo(() => (log ? logAreas(log.sets) : []), [log])
   const rows = areaRows(run.base_game, encounters, areasFromLog)
   const team = rows.filter((r) => r.status === 'team')
-  const props = { run, gen, names, rows, team, encounters, roster, rosterById, families, chart, log, layout: 'b', settings, me }
+  const props = { run, gen, names, rows, team, encounters, roster, rosterById, families, chart, log, logs: ownLogs, layout: 'b', settings, me }
 
   // Save fields on one area (favourite, a Pokémon's build, an evolution) and show it straight away.
   async function saveRow(r, changes) {
@@ -356,23 +377,26 @@ function RunLab({ run, encounters, setEncounters, roster, rosterById, families, 
   return (
     <>
       {settingsOpen && <RunSettings run={run} rows={rows} logs={logs} setLog={setLog} onRunChange={onRunChange} onClose={() => setSettingsOpen(false)} me={me} setMe={setMe} />}
-      <Category id="cat-now" title={run.name} note={`${gameLabel(run.base_game)} · Pokémon Gen ${gen} · moves Gen ${settings.movesGen}${run.randomized ? ' · Randomized' : ''} · ${names.p1} & ${names.p2}${me ? ` · you are ${names[me]}` : ''}`}
-        action={<button type="button" className="chip-button" onClick={() => setSettingsOpen(true)}>⚙ Settings</button>}>
+      {starting && <NewVersion run={run} me={me} names={names} onClose={() => setStarting(false)} onStarted={onStarted} />}
+      <Category id="cat-now" title={run.title} note={`${gameLabel(run.base_game)} · Pokémon Gen ${gen} · moves Gen ${settings.movesGen}${run.randomized ? ' · Randomized' : ''} · ${names.p1} & ${names.p2}${me ? ` · you are ${names[me]}` : ''}`}
+        action={<div className="toolbar">
+          {run.newest && run.version && <button type="button" className="chip-button" onClick={() => setStarting(true)}>+ New version</button>}
+          <button type="button" className="chip-button" onClick={() => setSettingsOpen(true)}>⚙ Settings</button>
+        </div>}>
         <NextUp {...props} beaten={beaten} />
         <Card id="planner" title="Team planner" idea="Both sixes side by side. Click a slot to add a pair, pin the ones you want to keep, then pick what matters and flip through the options.">
           <TeamPlanner {...props} onSave={saveRow} />
         </Card>
         <details id="log" className="dash-card fold" open>
-          <summary><h3>Run log</h3><span className="status small-print">Only the next area is open, with what can appear there. Click any other area to open it.</span></summary>
+          <summary><h3>Run log</h3><span className="status small-print">Only the next area is open. Pick another route at “Encounter on” to fill that one in instead.</span></summary>
           <div className="soullink">
             <Run
               run={run} encounters={encounters} setEncounters={setEncounters} roster={roster} families={families} onError={onError} onRunChange={onRunChange}
               compact logAreas={areasFromLog} layout="b" logs={ownLogs} settings={settings} me={me} onRefresh={onRefresh}
-              renderNext={(row, save) => {
-                // With logs: one list per player still to pick, from their own game. Without: one shared list.
-                const open = PLAYERS.filter((p) => !row[`${p}_pokemon_id`] && (!me || p === me))
+              renderNext={(row, save, player) => {
+                // With logs: the list of the player filling in, from their own game. Without: one shared list.
                 if (!ownLogs.p1 && !ownLogs.p2) return <NextEncounters {...props} row={row} save={save} />
-                return open.map((p) => <NextEncounters key={p} {...props} log={ownLogs[p] ?? null} only={p} row={row} save={save} />)
+                return <NextEncounters key={player} {...props} log={ownLogs[player] ?? null} only={player} row={row} save={save} />
               }}
             />
           </div>
@@ -629,6 +653,19 @@ function RouteFinder({ run, gen, rows, encounters, roster, rosterById, families,
 
 // ---- Next encounter (inside the run log) ----
 
+/** One route is one encounter, but shows how you can meet each Pokémon: [['Grass/Cave', [mons]], ['Surfing', [mons]]], with the levels there. */
+function byPlace(mons) {
+  const out = new Map()
+  for (const m of mons) {
+    for (const [place, levels] of Object.entries(m.spots ?? Object.fromEntries(Object.keys(m.methods).map((k) => [displayName(k), m])))) {
+      out.set(place, [...(out.get(place) ?? []), { ...m, min: levels.min, max: levels.max }])
+    }
+  }
+  // Lowest levels first: grass before fishing and surfing.
+  const lowest = (list) => Math.min(...list.map((m) => m.min ?? 0))
+  return [...out].sort(([, a], [, b]) => lowest(a) - lowest(b))
+}
+
 /** Under the open area: tap what you caught. Known routes list their Pokémon; randomized ones without a log get a search. */
 function NextEncounters({ run, gen, row, save, roster, rosterById, families, encounters, names, log, layout, me, only }) {
   const state = useAreaMons(run, row.area, roster, log)
@@ -673,8 +710,10 @@ function NextEncounters({ run, gen, row, save, roster, rosterById, families, enc
       {!search && state.status === 'loading' && <p className="status">Loading encounters…</p>}
       {!search && state.status === 'error' && <p className="status error">{state.message}</p>}
       {!search && state.status === 'ready' && list.length === 0 && <p className="status">No list for this area. Use “Search all”.</p>}
+      {(chips ? byPlace(list) : [['', list]]).map(([place, mons]) => <Fragment key={place}>
+      {place && <span className="mini-label">{place}</span>}
       <ul className={layout === 'b' || layout === 'c' ? 'mon-chips' : 'route-mons next-pick'}>
-        {list.map((m) => {
+        {mons.map((m) => {
           const entry = rosterById[m.id]
           const dupe = used.get(familyOf(entry?.dex ?? m.dex ?? m.id))
           const name = entry?.label ?? (m.name ? displayName(m.name) : `#${m.id}`)
@@ -710,6 +749,7 @@ function NextEncounters({ run, gen, row, save, roster, rosterById, families, enc
           )
         })}
       </ul>
+      </Fragment>)}
     </div>
   )
 }
@@ -857,7 +897,7 @@ function AllRunStats({ runs, byRun, rosterById }) {
             const [topType, topN] = Object.entries(typeCount).sort((a, b) => b[1] - a[1])[0] ?? []
             return (
               <tr key={r.id}>
-                <td><strong>{r.name}</strong></td>
+                <td><strong>{r.title}</strong></td>
                 <td className="num">{list.filter((e) => e.status !== 'pending').length}</td>
                 <td className="num">{caught.length}</td>
                 <td className="num">{dead}</td>
@@ -1055,7 +1095,7 @@ function History({ runs, byRun, rosterById, families }) {
             <li key={`${h.run.id}-${h.area}-${h.player}`}>
               <Mon id={h.id} size={40} />
               <span><strong>{h.nickname || monName(h.id, rosterById)}</strong> · {h.run[h.player === 'p1' ? 'player1_name' : 'player2_name']} · {h.area}</span>
-              <span className="status small-print">{h.run.name}: {FATE[h.status]}</span>
+              <span className="status small-print">{h.run.title}: {FATE[h.status]}</span>
             </li>
           ))}
         </ul>

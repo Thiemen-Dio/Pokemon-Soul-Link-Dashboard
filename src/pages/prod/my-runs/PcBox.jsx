@@ -51,7 +51,7 @@ const WALLPAPERS = {
 const WALL_DIR = { box: 'box', party: 'team', grave: 'grave' }
 const randomWall = (view) => { const list = WALLPAPERS[view]; return `/pc/wallpapers/${WALL_DIR[view]}/${list[Math.floor(Math.random() * list.length)]}.png` }
 
-export default function PcBox({ run, rows, rosterById, names, chart, onSave, encounters, families, settings, me: you }) {
+export default function PcBox({ run, rows, rosterById, names, chart, onSave, encounters, families, settings, logs, me: you }) {
   const [dexOpen, setDexOpen] = useState(false)
   // Opens on your own box when the run knows who you are (⚙ Settings).
   const [me, setMeState] = useState(you ?? 'p1')
@@ -152,7 +152,7 @@ export default function PcBox({ run, rows, rosterById, names, chart, onSave, enc
       {sel && (
         <div className="pair-cards">
           {[me, partner].map((p) => (
-            <MonCard key={p} run={run} chart={chart} row={sel} player={p} names={names} rosterById={rosterById} onSave={onSave} picked={p === me} settings={settings} />
+            <MonCard key={p} run={run} chart={chart} row={sel} player={p} names={names} rosterById={rosterById} onSave={onSave} picked={p === me} settings={settings} logs={logs} />
           ))}
         </div>
       )}

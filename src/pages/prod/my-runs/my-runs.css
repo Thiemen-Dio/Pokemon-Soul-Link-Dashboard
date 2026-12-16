@@ -370,6 +370,9 @@ a.home-hero:hover, a.home-hero:focus-visible { box-shadow: 0 0 0 3px var(--accen
 .folded-mon { display: flex; align-items: center; gap: 0.3rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .encounter-open { display: grid; gap: 0.6rem; padding: 0.6rem 0; border-block: 2px solid var(--accent); }
 .encounter-open .fold-back { justify-self: start; }
+.encounter-open > :is(.route-pick, p) { margin: 0; padding: 0.2rem 1rem; }
+.route-pick label { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; font-weight: 500; }
+.encounter-open > .skip-route { padding-inline: 1rem; }
 .next-encounters { display: grid; gap: 0.5rem; padding: 0.75rem; border-radius: 12px; background: var(--track); }
 .next-encounters p { margin: 0; }
 .next-pick .route-mon { background: var(--surface); }

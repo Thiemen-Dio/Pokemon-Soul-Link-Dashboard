@@ -11,21 +11,31 @@ function db() {
   return supabase
 }
 
-/** Add mine: true when the logged-in player owns the run or is its partner. Admins also get other people's runs. */
-async function markMine(runs) {
-  const me = await getMyId()
-  return runs.map((r) => ({ ...r, mine: !!me && [r.owner_id, r.partner_id].includes(me) }))
-}
+/** All versions of a run, v1 first (see migration 006). Just the run itself when it has only one. */
+export const versionsOf = (run, runs) => runs.filter((r) => r.id === run.id || (r.series_id && r.series_id === run.series_id)).sort((a, b) => a.version - b.version)
 
-/** Every run this account may see: its own, or everyone's for an admin (see migration 005). */
+/**
+ * Every run this account may see: its own, or everyone's for an admin (see migration 005). Added to each:
+ * mine = the logged-in player owns it or is its partner, newest = its last version, title = its name, with "v2" once it has versions.
+ */
 export async function getRuns() {
-  return markMine(check(await db().from('runs').select('*').order('created_at', { ascending: true })))
+  const runs = check(await db().from('runs').select('*').order('created_at', { ascending: true }))
+  const me = await getMyId()
+  return runs.map((r) => {
+    const versions = versionsOf(r, runs)
+    return { ...r, mine: !!me && [r.owner_id, r.partner_id].includes(me), newest: versions.at(-1).id === r.id, title: versions.length > 1 ? `${r.name} v${r.version}` : r.name }
+  })
 }
 
-/** The run in a link: by id, or by name for links from before runs had their own link (your own run first). */
+/** The run in a link: by id, or by name for links from before runs had their own link (your own run first, newest version). */
 export function findRun(runs, key) {
-  const named = runs.filter((r) => r.name.toLowerCase() === key?.toLowerCase())
+  const named = runs.filter((r) => r.newest && r.name.toLowerCase() === key?.toLowerCase())
   return runs.find((r) => r.id === key) ?? named.find((r) => r.mine) ?? named[0]
+}
+
+/** Start a run's next version. Returns its id (or the newest version's, if your partner was first), null when the run isn't yours. */
+export async function newVersion(runId) {
+  return check(await db().rpc('new_version', { run: runId }))
 }
 
 /** Become a run's partner with its invite code. Returns the run id, or null when the link is wrong or used. */
@@ -43,7 +53,7 @@ export async function createRun(fields) {
 }
 
 export async function updateRun(id, fields) {
-  return (await markMine([check(await db().from('runs').update(fields).eq('id', id).select().single())]))[0]
+  return check(await db().from('runs').update(fields).eq('id', id).select().single())
 }
 
 export async function getEncounters(runId) {
@@ -62,6 +72,13 @@ export async function saveEncounter(runId, area, sortOrder, changes) {
   return check(
     await db().from('encounters').upsert(fields, { onConflict: 'run_id,area' }).select().single(),
   )
+}
+
+/** Move a saved encounter to another area's row: { id (null when never saved), area, sort_order }. */
+export async function moveEncounter(id, target) {
+  // One row per area, so an empty (skipped) one goes first. If your partner just filled it in it stays, and the move fails.
+  if (target.id) check(await db().from('encounters').delete().eq('id', target.id).is('p1_pokemon_id', null).is('p2_pokemon_id', null))
+  return check(await db().from('encounters').update({ area: target.area, sort_order: target.sort_order }).eq('id', id).select().single())
 }
 
 export async function deleteEncounter(id) {

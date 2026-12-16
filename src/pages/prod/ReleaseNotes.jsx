@@ -3,6 +3,31 @@ import { Link } from 'react-router-dom'
 
 const RELEASES = [
   {
+    name: 'Prod patch 6',
+    date: '16 December 2026',
+    summary: 'Failed a run? Start v2. And the run log follows the real route order.',
+    compare: [
+      ['After a failed try', 'Make a whole new run', '+ New version: same names, rules and partner, empty run log, new logs'],
+      ['FireRed / LeafGreen routes', 'In the randomizer’s own order', 'In walkthrough order (Bulbapedia)'],
+      ['Grass, surfing and fishing', 'Each its own encounter', 'One encounter per route, showing how you meet each Pokémon'],
+      ['Possible catches', 'Always in view', 'Secret until you click a Pokémon field'],
+    ],
+    sections: [
+      {
+        title: 'Versions',
+        points: ['Every version keeps its own catches and randomizer logs. Switch between v1, v2… at the top of the run.', 'Starting a new version marks the old one as lost. Your invite and overlay links keep working.'],
+      },
+      {
+        title: 'Run log',
+        points: ['Pick any route at “Encounter on”.', 'Filled in the wrong route? “Move this catch to…” puts it right.'],
+      },
+      {
+        title: 'Randomized stats and abilities',
+        points: ['Pokémon cards show the base stats and abilities from your own randomizer log.', 'Logs uploaded before this patch don’t have them yet: upload them once more in ⚙ Settings.'],
+      },
+    ],
+  },
+  {
     name: 'Prod patch 5',
     date: '16 December 2026',
     summary: 'Change the player names of a run whenever you like.',
