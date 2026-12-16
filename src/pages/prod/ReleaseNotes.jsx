@@ -3,6 +3,30 @@ import { Link } from 'react-router-dom'
 
 const RELEASES = [
   {
+    name: 'Prod patch 2',
+    date: '16 December 2026',
+    summary: 'Everyone has their own runs: only you, your partner and admins can see and edit them.',
+    compare: [
+      ['Who sees a run', 'Everyone, even without logging in', 'You, your partner and admins'],
+      ['Who edits a run', 'Every player on the list, in every run', 'You, your partner and admins'],
+      ['Stream overlay', 'A link with the run’s name', 'A secret link per run (paste the new one into OBS once)'],
+    ],
+    sections: [
+      {
+        title: 'Runs',
+        points: [
+          'Invite your partner from the run’s ⚙ Settings: copy the link and send it. It works for one person.',
+          'Admins can switch between My runs and All runs.',
+          'Each run has its own link, so two runs can have the same name. Old links still work.',
+        ],
+      },
+      {
+        title: 'Achievements',
+        points: ['Your career counts only your own runs. Achievements inside a run are still shared with your partner.'],
+      },
+    ],
+  },
+  {
     name: 'Test to prod patch 1',
     date: '12 December 2026',
     summary: 'Two things now saved online: each player’s randomizer log, and every achievement you unlock.',

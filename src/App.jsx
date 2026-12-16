@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from 'react
 import ScrollToTop from './components/ScrollToTop.jsx'
 import SiteHeader from './components/SiteHeader.jsx'
 import HomeSoon from './pages/prod/HomeSoon.jsx'
+import JoinRun from './pages/prod/JoinRun.jsx'
 import Login, { useSession } from './pages/prod/Login.jsx'
 import Pokedex from './pages/prod/Pokedex.jsx'
 import AbilitiesTab from './pages/prod/pokedex/AbilitiesTab.jsx'
@@ -50,6 +51,7 @@ export default function App() {
           <Route path="/" element={<HomeSoon />} />
           <Route path="/my-runs" element={<MyRuns />} />
           <Route path="/my-runs/:runName" element={<RunPage />} />
+          <Route path="/join/:code" element={<JoinRun />} />
           <Route path="/dashboard" element={<Navigate to="/my-runs" replace />} />
           <Route path="/dashboard/run/:runName" element={<OldRunLink />} />
           <Route path="/achievements" element={<Achievements />} />

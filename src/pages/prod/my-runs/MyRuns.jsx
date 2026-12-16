@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { chartForGeneration, defensiveMatchups, displayName, getTypeData, spriteUrl, TYPE_COLORS } from '../../../api/pokeapi.js'
 import { getEvolutionFamilies, getGames, getLearnset, getMoves, getTypeRoster, rosterTypesInGeneration } from '../../../api/pokeapiGraphql.js'
-import { getEncounters, getRandomizerLogs, getRuns, saveEncounter, saveRandomizerLog, subscribeToLogs, subscribeToRun } from '../../../api/soullink.js'
+import { findRun, getEncounters, getRandomizerLogs, getRuns, saveEncounter, saveRandomizerLog, subscribeToLogs, subscribeToRun } from '../../../api/soullink.js'
 import { gameLabel } from '../../../api/games.js'
 import TypeBadge from './TypeBadge.jsx'
 import { Run } from './RunLog.jsx'
@@ -18,7 +18,7 @@ import MonCard from './MonCard.jsx'
 import './my-runs.css'
 
 const RUN_STATE = { active: 'In progress', won: 'Beaten', lost: 'Lost' }
-const runLink = (r) => `/my-runs/${encodeURIComponent(r.name)}`
+const runLink = (r) => `/my-runs/${r.id}`
 
 /** Pokémon data every page needs: roster (names, Gen types) and evolution families. */
 function usePokemonData() {
@@ -32,35 +32,51 @@ function usePokemonData() {
   return { ...data, rosterById }
 }
 
-/** Every run and its areas: { runs, byRun (encounters per run, same order), error }. */
-function useAllRuns() {
-  const [state, setState] = useState({ runs: null, byRun: null, error: '' })
+/** Your runs and their areas: { runs, byRun (encounters per run, same order), others, error }.
+ *  others = how many runs of other people you may see (admins only); everyone = true loads those too. */
+function useAllRuns(everyone = false) {
+  const [state, setState] = useState({ runs: null, byRun: null, others: 0, error: '' })
   useEffect(() => {
+    let live = true
     getRuns()
-      .then(async (runs) => setState({ runs, byRun: await Promise.all(runs.map((r) => getEncounters(r.id))), error: '' }))
-      .catch((e) => setState((s) => ({ ...s, error: e.message })))
-  }, [])
+      .then(async (all) => {
+        const runs = everyone ? all : all.filter((r) => r.mine)
+        const byRun = await Promise.all(runs.map((r) => getEncounters(r.id)))
+        if (live) setState({ runs, byRun, others: all.filter((r) => !r.mine).length, error: '' })
+      })
+      .catch((e) => live && setState((s) => ({ ...s, error: e.message })))
+    return () => { live = false }
+  }, [everyone])
   return state
 }
 
 // ================= My runs =================
 
 export default function MyRuns() {
-  const { runs, byRun, error } = useAllRuns()
+  const [everyone, setEveryone] = useState(false)
+  const { runs, byRun, others, error } = useAllRuns(everyone)
   if (error) return <p className="status error">{error}</p>
   if (!runs || !byRun) return <p className="status">Loading runs…</p>
-  const active = runs.find((r) => r.status === 'active') ?? runs.at(-1)
+  const own = runs.filter((r) => r.mine)
+  const active = own.find((r) => r.status === 'active') ?? own.at(-1)
   const activeIndex = runs.indexOf(active)
 
   return (
     <section className="dash-page">
       <div className="page-head">
         <h2>My runs</h2>
+        {others > 0 && (
+          <div className="tabs" role="group" aria-label="Whose runs">
+            <button type="button" aria-pressed={!everyone} onClick={() => setEveryone(false)}>My runs</button>
+            <button type="button" aria-pressed={everyone} onClick={() => setEveryone(true)}>All runs</button>
+          </div>
+        )}
         <NewRunButton />
       </div>
       {active && <HomeHero run={active} encounters={byRun[activeIndex]} />}
 
-      <h3 className="category-title">Your runs</h3>
+      <h3 className="category-title">{everyone ? 'Everyone’s runs' : 'Your runs'}</h3>
+      {runs.length === 0 && <p className="status">No runs yet. Start one with “New run”, or open the invite link your partner sent you.</p>}
       <ul className="run-cards">
         {runs.map((r, i) => {
           const rows = areaRows(r.base_game, byRun[i])
@@ -234,7 +250,7 @@ export function RunPage() {
   const [error, setError] = useState('')
   const loadRuns = useCallback(() => getRuns().then(setRuns), [])
   useEffect(() => { loadRuns().catch((e) => setError(e.message)) }, [loadRuns])
-  const run = runs?.find((r) => r.name.toLowerCase() === runName.toLowerCase())
+  const run = runs && findRun(runs, runName)
 
   // This run's areas, reloaded whenever either player changes something.
   const runId = run?.id
@@ -248,12 +264,12 @@ export function RunPage() {
 
   if (error) return <p className="status error">{error}</p>
   if (!runs) return <p className="status">Loading…</p>
-  if (!run) return <p className="status">No run called “{runName}”. <Link to="/my-runs">All runs</Link></p>
+  if (!run) return <p className="status">This run doesn’t exist, or it isn’t yours. <Link to="/my-runs">All runs</Link></p>
   return (
     <section className="dash-page">
       <div className="run-top">
         <Link to="/my-runs" className="new-run-button back-run"><span className="new-run-plus" aria-hidden="true">←</span><strong>My runs</strong></Link>
-        <Link to={`/achievements/${encodeURIComponent(run.name)}`} className="ach-icon-link" title={`${run.name} achievements`} aria-label={`${run.name} achievements`}>🏆</Link>
+        <Link to={`/achievements/${run.id}`} className="ach-icon-link" title={`${run.name} achievements`} aria-label={`${run.name} achievements`}>🏆</Link>
       </div>
       <nav className="dash-jump" aria-label="Sections">
         {SECTIONS.map(([group, items]) => (
@@ -402,7 +418,7 @@ function RunLab({ run, encounters, setEncounters, roster, rosterById, families, 
       </Category>
 
       <Category id="cat-share" title="Share & stream" note="For Discord, chat and OBS.">
-        <Card id="overlay" title="Stream overlay" idea="A strip of linked pairs for OBS, at /overlay?run=Name (see-through, updates live)." folded>
+        <Card id="overlay" title="Stream overlay" idea="A strip of linked pairs for OBS, see-through, with its own secret link." folded>
           <Overlay {...props} />
         </Card>
         <Card id="share" title="Share the run" idea="A quick update for the group chat. Share (phone) or Copy, and “Another one” for a different vibe.">
@@ -782,7 +798,7 @@ function Coverage({ team, gen, rosterById, chart }) {
 function Overlay({ team, rosterById, names, run }) {
   // Link builder for OBS: the options /overlay understands.
   const [opt, setOpt] = useState({ size: 'normal', names: 'on', theme: 'dark' })
-  const params = new URLSearchParams({ run: run.name })
+  const params = new URLSearchParams({ key: run.overlay_key })
   if (opt.size !== 'normal') params.set('size', opt.size)
   if (opt.names === 'off') params.set('names', 'off')
   if (opt.theme === 'light') params.set('theme', 'light')
@@ -800,7 +816,7 @@ function Overlay({ team, rosterById, names, run }) {
       {pick('theme', ['dark', 'light'])}
       <a className="chip-button" href={link} target="_blank" rel="noreferrer">Open overlay</a>
     </div>
-    <p className="status small-print">OBS → Sources → + → Browser → URL: <code>{link}</code></p>
+    <p className="status small-print">OBS → Sources → + → Browser → URL: <code>{link}</code>. Anyone with this link can see the team, without logging in.</p>
     <div className="overlay-stage">
       <div className="overlay-strip">
         <span className="overlay-run">{run.name}</span>

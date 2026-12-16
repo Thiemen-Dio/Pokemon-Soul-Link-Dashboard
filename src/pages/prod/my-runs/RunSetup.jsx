@@ -53,7 +53,7 @@ function RunSetup({ onClose, onCreated }) {
   useEffect(() => { ref.current?.showModal() }, [])
   useEffect(() => { getGames().then(setGames).catch(() => setGames([])) }, [])
   // monGen / movesGen null = same as the game's generation.
-  const [f, setF] = useState({ name: '', game: 'black-white', randomized: false, p1: 'Thiemen', p2: 'Finn', typeRule: 'primary', dupes: true, shiny: true, caps: 'hard', gifts: 'count', seed: '', monGen: null, movesGen: null, sharedNames: true, bosses: true })
+  const [f, setF] = useState({ name: '', game: 'black-white', randomized: false, p1: '', p2: '', typeRule: 'primary', dupes: true, shiny: true, caps: 'hard', gifts: 'count', seed: '', monGen: null, movesGen: null, sharedNames: true, bosses: true })
   const [rando, setRando] = useState(() => Object.fromEntries(RANDOMIZER.map(([k, , o]) => [k, o[0]])))
   const [tweaks, setTweaks] = useState({})
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
@@ -71,10 +71,11 @@ function RunSetup({ onClose, onCreated }) {
     }
     try {
       const run = await createRun({ name: f.name.trim(), base_game: f.game, generation: game.generation, randomized: f.randomized, player1_name: f.p1.trim() || 'Player 1', player2_name: f.p2.trim() || 'Player 2', rules })
-      if (onCreated) { onCreated(run); onClose() } else navigate(`/my-runs/${encodeURIComponent(run.name)}`)
+      if (onCreated) { onCreated(run); onClose() } else navigate(`/my-runs/${run.id}`)
     } catch (err) {
       setBusy(false)
       // Before migration 002 the "rules" column doesn't exist yet.
+      if (/row-level security/.test(err.message)) return setError('Your account can’t create runs yet. Ask the admin to add you.')
       setError(/rules/.test(err.message) ? 'The database needs its update first (supabase/migrations/002). Nothing was created.' : `Couldn’t create the run: ${err.message}`)
     }
   }
@@ -92,8 +93,8 @@ function RunSetup({ onClose, onCreated }) {
           <div className="form-grid">
             <label className="wide">Run name<input required autoFocus value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Platinum Hardcore" /></label>
             <label>Base game<select value={f.game} onChange={(e) => set('game', e.target.value)}>{games.map((g) => <option key={g.id} value={g.name}>{gameLabel(g.name)}</option>)}</select></label>
-            <label>Player 1<input value={f.p1} onChange={(e) => set('p1', e.target.value)} /></label>
-            <label>Player 2<input value={f.p2} onChange={(e) => set('p2', e.target.value)} /></label>
+            <label>Player 1<input placeholder="Your name" value={f.p1} onChange={(e) => set('p1', e.target.value)} /></label>
+            <label>Player 2<input placeholder="Your partner’s name" value={f.p2} onChange={(e) => set('p2', e.target.value)} /></label>
           </div>
           <p className="status small-print">{game ? `Gen ${game.generation}: the type chart follows the game.` : 'Loading games…'}</p>
           {game && (

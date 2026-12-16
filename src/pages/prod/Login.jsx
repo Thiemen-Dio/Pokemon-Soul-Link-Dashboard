@@ -48,7 +48,7 @@ export default function Login() {
         <button type="button" className="link-button" onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setMessage('') }}>
           {mode === 'in' ? 'No account yet? Create one' : 'Have an account? Log in'}
         </button>
-        <p className="status small-print">Only the two players on the run’s list can change anything. Other accounts can look, not edit.</p>
+        <p className="status small-print">You see your own runs, and runs you joined with an invite link.</p>
       </form>
     </div>
   )

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { spriteUrl } from '../../../api/pokeapi.js'
 import { getEvolutionFamilies, getTypeRoster } from '../../../api/pokeapiGraphql.js'
-import { getEncounters, getRuns, getUnlocks, saveUnlocks } from '../../../api/soullink.js'
+import { findRun, getEncounters, getMyId, getRuns, getUnlocks, saveUnlocks } from '../../../api/soullink.js'
 import { gameLabel } from '../../../api/games.js'
 import { catches, getMonStats } from '../my-runs/data.js'
 import { ALL_ACHIEVEMENTS, CATEGORIES, RUN_ACHIEVEMENTS, TIERS, evaluate, keepUnlocked, rankFor, rivalry, runContext, score, withMeta } from './achievements.js'
@@ -15,20 +15,24 @@ const itemIcon = (slug) => `https://raw.githubusercontent.com/PokeAPI/sprites/ma
 const dateText = (iso) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 const SEEN_KEY = 'dash-achievements-seen'
 
-function useData() {
+/** Your own runs; or, for an admin opening someone else's run, only that run (guest). */
+function useData(runKey) {
   const [state, setState] = useState({ status: 'loading' })
   useEffect(() => {
     let live = true
     ;(async () => {
-      const [runs, roster, families, unlocks] = await Promise.all([getRuns(), getTypeRoster(), getEvolutionFamilies(), getUnlocks()])
+      const [all, myId, roster, families, unlocks] = await Promise.all([getRuns(), getMyId(), getTypeRoster(), getEvolutionFamilies(), getUnlocks()])
+      const opened = findRun(all, runKey)
+      const guest = !!opened && !opened.mine
+      const runs = guest ? [opened] : all.filter((r) => r.mine)
       const byRun = await Promise.all(runs.map((r) => getEncounters(r.id)))
       const ids = [...new Set(byRun.flatMap((list) => catches(list).map((c) => c.id)))]
       const stats = await getMonStats(ids).catch(() => ({}))
       const rosterById = Object.fromEntries(roster.map((e) => [e.id, e]))
-      if (live) setState({ status: 'ready', runs, byRun, rosterById, families, stats, unlocks })
+      if (live) setState({ status: 'ready', guest, myId, runs, byRun, rosterById, families, stats, unlocks })
     })().catch((e) => live && setState({ status: 'error', message: e.message }))
     return () => { live = false }
-  }, [])
+  }, [runKey])
   return state
 }
 
@@ -224,10 +228,10 @@ function History({ runs, perRun, career }) {
   )
 }
 
-/** /achievements: all time (career). /achievements/:runName: opens on that run. */
+/** /achievements: all time (career). /achievements/:runName (a run id): opens on that run. */
 export default function Achievements() {
   const { runName } = useParams()
-  const data = useData()
+  const data = useData(runName)
   const [scope, setScope] = useState(null) // run id, or 'all'
   // Achievements already seen on this device: anything newer gets a NEW tag (once).
   // First visit (nothing stored yet): no NEW tags at all.
@@ -235,7 +239,7 @@ export default function Achievements() {
 
   const computed = useMemo(() => {
     if (data.status !== 'ready') return null
-    const { runs, byRun, rosterById, families, stats, unlocks } = data
+    const { guest, myId, runs, byRun, rosterById, families, stats, unlocks } = data
     // Saved unlocks stay unlocked; anything newly unlocked is collected in `saves` and stored below.
     const saves = []
     const keep = (results, scope) => { const { merged, fresh } = keepUnlocked(results, unlocks[scope], scope); saves.push(...fresh); return merged }
@@ -249,7 +253,8 @@ export default function Achievements() {
       const best = perRun.map((list) => list[i]).sort((x, y) => y.progress - x.progress)[0] ?? evaluate([a], ctxs[0] ?? {})[0]
       return done.length ? { ...done.sort((x, y) => (x.at ?? 'z').localeCompare(y.at ?? 'z'))[0], done: true } : best
     })
-    const career = [...keep(evaluate(ALL_ACHIEVEMENTS, { runs, ctxs, families }), 'career'), ...ever]
+    // Someone else's run says nothing about your career, so nothing is counted or saved for it.
+    const career = guest ? [] : [...keep(evaluate(ALL_ACHIEVEMENTS, { runs, ctxs, families }), myId), ...ever]
     return { ctxs, perRun, rarity, career, saves }
   }, [data])
 
@@ -258,16 +263,16 @@ export default function Achievements() {
 
   // Remember what's unlocked now, so next visit only the newer ones say NEW.
   useEffect(() => {
-    if (!computed) return
+    if (!computed || data.guest) return
     const ids = new Set(computed.career.filter((r) => r.done).map((r) => r.id))
     try { localStorage.setItem(SEEN_KEY, JSON.stringify([...ids])) } catch { /* NEW tags just won't clear */ }
-  }, [computed])
+  }, [computed, data.guest])
 
   if (data.status === 'loading') return <p className="status">Counting medals…</p>
   if (data.status === 'error') return <p className="status error">{data.message}</p>
-  const { runs } = data
+  const { runs, guest } = data
   if (runs.length === 0) return <p className="status">No runs yet.</p>
-  const activeId = scope ?? runs.find((r) => r.name.toLowerCase() === runName?.toLowerCase())?.id ?? 'all'
+  const activeId = scope ?? findRun(runs, runName)?.id ?? 'all'
   const isAll = activeId === 'all'
   const index = runs.findIndex((r) => r.id === activeId)
   const run = runs[index]
@@ -281,7 +286,7 @@ export default function Achievements() {
         <h2>Achievements</h2>
         <div className="tabs" role="group" aria-label="Whose achievements">
           {[...runs].reverse().map((r) => <button key={r.id} type="button" aria-pressed={activeId === r.id} onClick={() => setScope(r.id)}>{r.name}</button>)}
-          <button type="button" aria-pressed={isAll} onClick={() => setScope('all')}>All time</button>
+          {!guest && <button type="button" aria-pressed={isAll} onClick={() => setScope('all')}>All time</button>}
         </div>
       </div>
       <p className="status small-print">Worked out from the run data and saved online: once unlocked, it stays unlocked for both of you. Hidden ones stay secret until you unlock them.</p>

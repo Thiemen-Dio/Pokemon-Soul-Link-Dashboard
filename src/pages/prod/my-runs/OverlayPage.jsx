@@ -1,14 +1,12 @@
-// /overlay?run=JetBlack — the team strip for OBS (Browser Source). See-through background,
-// updates live when either player changes something. Read-only.
+// /overlay?key=… — the team strip for OBS (Browser Source), no login needed. See-through background,
+// checks for changes every 5 seconds. Read-only. The link is on the run page, under Share & stream.
 import { useEffect, useState } from 'react'
 import { spriteUrl } from '../../../api/pokeapi.js'
-import { getEncounters, getRuns, subscribeToRun } from '../../../api/soullink.js'
+import { getOverlay } from '../../../api/soullink.js'
 import './my-runs.css'
 
 export default function OverlayPage() {
   const [run, setRun] = useState(null)
-  const [team, setTeam] = useState([])
-  const [dead, setDead] = useState(0)
   const [error, setError] = useState('')
 
   // See-through page while the overlay is open.
@@ -20,21 +18,16 @@ export default function OverlayPage() {
   }, [])
 
   useEffect(() => {
-    const wanted = new URLSearchParams(location.search).get('run')?.toLowerCase()
-    getRuns()
-      .then((list) => setRun(list.find((r) => r.name.toLowerCase() === wanted) ?? list.find((r) => r.status === 'active') ?? list.at(-1) ?? null))
+    const oldLink = 'This overlay link no longer works. Copy the new one from the run page, under Share & stream.'
+    const key = new URLSearchParams(location.search).get('key')
+    if (!key) return setError(oldLink)
+    const load = () => getOverlay(key)
+      .then((r) => { setRun(r); setError(r ? '' : oldLink) })
       .catch((e) => setError(e.message))
-  }, [])
-
-  useEffect(() => {
-    if (!run) return
-    const load = () => getEncounters(run.id).then((list) => {
-      setTeam(list.filter((e) => e.status === 'team'))
-      setDead(list.filter((e) => e.status === 'dead').length)
-    }).catch((e) => setError(e.message))
     load()
-    return subscribeToRun(run.id, load)
-  }, [run])
+    const timer = setInterval(load, 5000)
+    return () => clearInterval(timer)
+  }, [])
 
   // Options in the link: ?size=small|large  &names=off  &theme=light
   const params = new URLSearchParams(location.search)
@@ -44,6 +37,7 @@ export default function OverlayPage() {
 
   if (error) return <p className="overlay-error">{error}</p>
   if (!run) return null
+  const { team, dead } = run
   return (
     <div className="overlay-only">
       <div className={light ? 'overlay-strip light' : 'overlay-strip'}>

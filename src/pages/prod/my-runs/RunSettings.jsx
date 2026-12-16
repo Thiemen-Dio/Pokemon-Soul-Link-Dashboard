@@ -32,6 +32,8 @@ export async function readLogFile(file) {
 
 export default function RunSettings({ run, rows, logs, setLog, onRunChange, onClose, me, setMe }) {
   const ref = useRef(null)
+  const [copied, setCopied] = useState(false)
+  const invite = `${window.location.origin}/join/${run.invite_code}`
   const s = runSettings(run)
   const [f, setF] = useState(s)
   const [busy, setBusy] = useState(false)
@@ -81,6 +83,21 @@ export default function RunSettings({ run, rows, logs, setLog, onRunChange, onCl
             </select></label>
           </div>
           <p className="status small-print">You fill in your own catches; your partner’s show up when they save theirs. Remembered on this device only, saved straight away.</p>
+        </section>
+
+        <section className="setup-step">
+          <h4>Partner</h4>
+          {run.partner_id ? <p className="status small-print">Your partner has joined: you both see and edit this run.</p> : (
+            <>
+              <div className="form-grid">
+                <label className="wide">Invite link<input readOnly value={invite} onFocus={(e) => e.target.select()} /></label>
+              </div>
+              <div className="toolbar">
+                <button type="button" className="chip-button" onClick={() => navigator.clipboard.writeText(invite).then(() => setCopied(true), () => setError('Couldn’t copy. Select the link and copy it yourself.'))}>{copied ? 'Copied' : 'Copy invite link'}</button>
+              </div>
+              <p className="status small-print">Send this to your partner only. The first person who joins with it can edit this run; after that it stops working.</p>
+            </>
+          )}
         </section>
 
         <section className="setup-step">

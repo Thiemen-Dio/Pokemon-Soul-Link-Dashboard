@@ -248,6 +248,7 @@ a.home-hero:hover, a.home-hero:focus-visible { box-shadow: 0 0 0 3px var(--accen
 .setup-step { padding: 1rem 0 1.1rem; border-bottom: 1px solid var(--border); }
 .setup-step h4 { display: flex; align-items: center; gap: 0.55rem; margin: 0 0 0.8rem; font-size: 1rem; }
 .setup-step .status { margin: 0.5rem 0 0; }
+.setup-step .form-grid + .toolbar { margin-top: 0.6rem; }
 .step-no { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--track); font-size: 0.8rem; }
 .switch { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.9rem; font-weight: 500; cursor: pointer; }
 .switch input { appearance: none; flex-shrink: 0; width: 2.4rem; height: 1.4rem; margin: 0; border-radius: 999px; background: var(--border-strong); position: relative; cursor: pointer; transition: background 0.15s; }

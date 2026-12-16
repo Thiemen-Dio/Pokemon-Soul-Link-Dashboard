@@ -39,7 +39,7 @@ export default function HallOfFame() {
 
   useEffect(() => {
     Promise.all([getRuns(), getHallOfFame(), getTypeRoster()])
-      .then(([runs, hall, roster]) => setData({ runs, hall, rosterById: Object.fromEntries(roster.map((e) => [e.id, e])) }))
+      .then(([runs, hall, roster]) => setData({ runs: runs.filter((r) => r.mine), hall, rosterById: Object.fromEntries(roster.map((e) => [e.id, e])) }))
       .catch((e) => setError(e.message))
   }, [])
 

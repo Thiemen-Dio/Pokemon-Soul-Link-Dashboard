@@ -11,8 +11,31 @@ function db() {
   return supabase
 }
 
+/** Add mine: true when the logged-in player owns the run or is its partner. Admins also get other people's runs. */
+async function markMine(runs) {
+  const me = await getMyId()
+  return runs.map((r) => ({ ...r, mine: !!me && [r.owner_id, r.partner_id].includes(me) }))
+}
+
+/** Every run this account may see: its own, or everyone's for an admin (see migration 005). */
 export async function getRuns() {
-  return check(await db().from('runs').select('*').order('created_at', { ascending: true }))
+  return markMine(check(await db().from('runs').select('*').order('created_at', { ascending: true })))
+}
+
+/** The run in a link: by id, or by name for links from before runs had their own link (your own run first). */
+export function findRun(runs, key) {
+  const named = runs.filter((r) => r.name.toLowerCase() === key?.toLowerCase())
+  return runs.find((r) => r.id === key) ?? named.find((r) => r.mine) ?? named[0]
+}
+
+/** Become a run's partner with its invite code. Returns the run id, or null when the link is wrong or used. */
+export async function joinRun(code) {
+  return check(await db().rpc('join_run', { code }))
+}
+
+/** The team strip for OBS, readable without a login through the run's secret key. null = no such key. */
+export async function getOverlay(key) {
+  return check(await db().rpc('overlay', { key }))
 }
 
 export async function createRun(fields) {
@@ -20,7 +43,7 @@ export async function createRun(fields) {
 }
 
 export async function updateRun(id, fields) {
-  return check(await db().from('runs').update(fields).eq('id', id).select().single())
+  return (await markMine([check(await db().from('runs').update(fields).eq('id', id).select().single())]))[0]
 }
 
 export async function getEncounters(runId) {
@@ -58,12 +81,18 @@ export async function saveRandomizerLog(runId, player, log) {
   check(await db().from('randomizer_logs').upsert({ run_id: runId, player, file, data, updated_at: new Date().toISOString() }))
 }
 
-/** Achievements already unlocked: { [scope]: { [achievementId]: unlockedAt } }. Scope is a run id or 'career'. */
+/** Achievements already unlocked: { [scope]: { [achievementId]: unlockedAt } }. Scope is a run id, or an account id for a career. */
 export async function getUnlocks() {
   const rows = check(await db().from('achievement_unlocks').select('*'))
   const out = {}
   for (const r of rows) (out[r.scope] ??= {})[r.achievement_id] = r.unlocked_at
   return out
+}
+
+/** The logged-in account's id: the scope of its career unlocks. */
+export async function getMyId() {
+  const { data } = await db().auth.getSession()
+  return data.session?.user.id
 }
 
 /** Record new unlocks; ones already saved keep their first date. */
