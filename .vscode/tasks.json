@@ -1,5 +1,5 @@
 {
-  // Starts the dashboard (npm run dev) in VS Code's own terminal panel when this folder opens.
+  // Starts the dashboard (npm run dev) and the test site in VS Code's own terminal panel when this folder opens.
   // VS Code asks once to allow automatic tasks for this folder: choose "Allow".
   "version": "2.0.0",
   "tasks": [
@@ -7,6 +7,18 @@
       "label": "Dashboard (npm run dev)",
       "type": "npm",
       "script": "dev",
+      "isBackground": true,
+      "runOptions": { "runOn": "folderOpen" },
+      "presentation": { "reveal": "silent", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      // The test copy (localhost:5199) with its pretend database, from Documents/Soullink test data.
+      "label": "Test site (localhost:5199)",
+      "type": "process",
+      "command": "node",
+      "args": ["${workspaceFolder}/../../Soullink test data/server/start.mjs"],
+      "options": { "env": { "NO_BROWSER": "1" } },
       "isBackground": true,
       "runOptions": { "runOn": "folderOpen" },
       "presentation": { "reveal": "silent", "panel": "dedicated", "clear": true },
