@@ -711,7 +711,7 @@ h5 { margin: 0.9rem 0 0.3rem; font-size: 0.9rem; }
 .release-compare td.now { font-weight: 600; }
 .release-section { display: grid; gap: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .release-section.with-image { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; }
-@media (max-width: 860px) { .release-section.with-image { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .release-section.with-image { grid-template-columns: minmax(0, 1fr); } .release-compare tbody th { white-space: normal; } .release-compare :is(th, td) { padding-inline: 0.5rem; } }
 .release-section h3 { margin: 0 0 0.5rem; }
 .release-section ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; }
 .release-section figure { margin: 0; display: grid; gap: 0.4rem; }

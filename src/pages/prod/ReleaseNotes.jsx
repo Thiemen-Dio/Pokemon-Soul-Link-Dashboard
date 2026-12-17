@@ -13,15 +13,28 @@ const RELEASES = [
       ['Playing now, on top of My runs', 'The oldest run in progress', 'The one you two changed last'],
       ['Menu in a narrow window', 'Words broke in two, the logo got squeezed', 'Whole words, a round logo, and a rounded rectangle around the open page'],
       ['A run you’re taking a break from', 'Stays “In progress”', 'Set it to “On pause” in the run log'],
+      ['Release notes', 'Only text since the first one', 'A picture with every part'],
     ],
     sections: [
       {
         title: 'Do this once',
+        image: ['upload-again.webp', 'In ⚙ Settings: the log is still there, but without the moves.', 776, 621],
         points: ['Both of you: open the run, ⚙ Settings, and upload your randomizer log again. The site never saved the moves before, so a log from before this patch doesn’t have them.', 'Pokémon you already caught in that run get their moves too.'],
       },
       {
+        title: 'Devolve',
+        image: ['devolve.webp', 'From Blastoise straight back to Squirtle.', 761, 466],
+        points: ['For a Pokémon you evolved on the site too soon, or just to see what it becomes.', 'It keeps its nickname, moves and place in the run.', 'If the earlier stage shares a primary type with the team, the pair goes to the PC.'],
+      },
+      {
         title: 'Moves from the log',
+        image: ['caught-moves.webp', 'Caught as a Zigzagoon at Lv 5, so it knows Slash, Fire Blast and Barrier.', 1523, 434], wide: true,
         points: ['The list at “+ Move” shows what your Pokémon learns in your game, and at which level.', 'A level the route doesn’t have gets a note, so a typo stands out.', 'Moves you picked yourself stay as they are.', 'The team planner’s attack range and Boss prep count with these moves.'],
+      },
+      {
+        title: 'Playing now and On pause',
+        image: ['on-pause.webp', 'JetBlack takes a break, Leaves from the vine is on top.', 1614, 589], wide: true,
+        points: ['The run in progress you two changed last is always on top.', 'Put a run on pause with “Run” at the top of its run log. A paused run isn’t shown as “Playing now”.'],
       },
     ],
   },
@@ -40,10 +53,12 @@ const RELEASES = [
     sections: [
       {
         title: 'Whose fault was it?',
+        image: ['fault.webp', 'Marking a pair as dead now asks who to blame.', 864, 691],
         points: ['Pick it when you mark a pair as dead, or later in the graveyard.', 'The graveyard keeps the score over every version of the run. The Achievements page has it for all your runs.', 'Was your partner’s Pokémon clearly the better one? Then it counts as sabotage. Was it your own? Self-sabotage. Both have a title and achievements.'],
       },
       {
         title: 'Filling in together',
+        image: ['shared-nickname.webp', 'One nickname between the two. The route stays open until you click “Next route”.', 1523, 337], wide: true,
         points: ['You see your partner’s catch and nickname come in while you type, without losing yours.', 'A pair that still misses one Pokémon stays the next route.', 'A new pair goes straight into a free slot of the team planner, if it shares no primary type with the plan.'],
       },
     ],
@@ -61,14 +76,17 @@ const RELEASES = [
     sections: [
       {
         title: 'Versions',
+        image: ['new-version.webp', 'Starting the next version.', 864, 782],
         points: ['Every version keeps its own catches and randomizer logs. Switch between v1, v2… at the top of the run.', 'Starting a new version marks the old one as lost. Your invite and overlay links keep working.'],
       },
       {
         title: 'Run log',
+        image: ['route-list.webp', 'One encounter per route, sorted by how you meet each Pokémon.', 1523, 1057], wide: true,
         points: ['Pick any route at “Encounter on”.', 'Filled in the wrong route? “Move this catch to…” puts it right.'],
       },
       {
         title: 'Randomized stats and abilities',
+        image: ['log-stats.webp', 'This Blastoise has the stats of your own game, not the normal ones.', 761, 652],
         points: ['Pokémon cards show the base stats and abilities from your own randomizer log.', 'Logs uploaded before this patch don’t have them yet: upload them once more in ⚙ Settings.'],
       },
     ],
@@ -83,6 +101,7 @@ const RELEASES = [
     sections: [
       {
         title: 'Player names',
+        image: ['player-names.webp', 'Both names, in the run’s ⚙ Settings.', 776, 273],
         points: ['You and your partner can both change them. The new name shows everywhere in that run, also on the stream overlay.'],
       },
     ],
@@ -97,6 +116,7 @@ const RELEASES = [
     sections: [
       {
         title: 'Light and dark',
+        image: ['dark-mode.webp', 'My runs in the dark.', 1650, 785], wide: true,
         points: ['Your choice is remembered on that device only. Until you pick one, the site still follows your device.'],
       },
     ],
@@ -112,6 +132,7 @@ const RELEASES = [
     sections: [
       {
         title: 'Online site',
+        image: ['login.webp', 'Log in from any device.', 600, 670],
         points: [
           'Your runs are the same everywhere: the website and the local version use the same database.',
           'Copy invite and overlay links from the website, so they work on other devices.',
@@ -131,6 +152,7 @@ const RELEASES = [
     sections: [
       {
         title: 'Runs',
+        image: ['invite.webp', 'The invite link for your partner.', 776, 461],
         points: [
           'Invite your partner from the run’s ⚙ Settings: copy the link and send it. It works for one person.',
           'Admins can switch between My runs and All runs.',
@@ -139,6 +161,7 @@ const RELEASES = [
       },
       {
         title: 'Achievements',
+        image: ['career.webp', 'Your career: only the runs you play in.', 1278, 304],
         points: ['Your career counts only your own runs. Achievements inside a run are still shared with your partner.'],
       },
     ],
@@ -154,6 +177,7 @@ const RELEASES = [
     sections: [
       {
         title: 'Randomizer logs',
+        image: ['logs-per-player.webp', 'Your own log, and your partner’s below it.', 776, 524],
         points: [
           'In ⚙ Settings each player uploads their own log (pick who you are first). Your partner’s log shows there too.',
           'The run log lists, per player, only the Pokémon of their own game for the next area.',
@@ -162,6 +186,7 @@ const RELEASES = [
       },
       {
         title: 'Achievements',
+        image: ['unlock-dates.webp', 'Every unlock keeps its date.', 1208, 630],
         points: ['An unlock is stored with the date it first happened, for both of you. Changing run data later doesn’t take it away.'],
       },
     ],
@@ -176,6 +201,7 @@ const RELEASES = [
     sections: [
       {
         title: 'My runs',
+        image: ['run-cards.webp', 'Run cards without the dots.', 1614, 296], wide: true,
         points: ['The area dots under each run card are gone. They overlapped the next card and added little; the run page still shows every area.'],
       },
     ],
@@ -193,6 +219,7 @@ const RELEASES = [
     sections: [
       {
         title: 'PC box',
+        image: ['pc-box-game.webp', 'Your own box, with the soul-linked partner on the left.', 1358, 1099],
         points: [
           'Your own Pokémon as box icons, 30 per box, on a random Gen 3-5 wallpaper. Switch to your partner’s box at the top.',
           'Point at a Pokémon to see it and its soul-linked partner on the left; click it for both full cards.',
@@ -201,6 +228,7 @@ const RELEASES = [
       },
       {
         title: 'Pokédex',
+        image: ['pokedex.webp', 'Generation and type as chips.', 1350, 1140],
         points: [
           'Generation and type chips are always open. Switch on multi-pick to choose several.',
           'Double-tap a type to make it the first type: only Pokémon with that type first are shown.',
@@ -209,6 +237,7 @@ const RELEASES = [
       },
       {
         title: 'Run page',
+        image: ['settings.webp', '⚙ Settings of a run.', 864, 860],
         points: [
           '⚙ Settings on every run: who you are on this device, which generation the Pokémon and moves follow, shared nicknames, boss info and the randomizer log.',
           'Each player enters their own catches; a refresh button picks up your partner’s.',
@@ -217,6 +246,7 @@ const RELEASES = [
       },
       {
         title: 'Achievements',
+        image: ['rivals.webp', 'Rivals: who holds each trainer class title.', 1278, 969],
         points: [
           'The 🏆 at the top of a run opens that run’s achievements. The big Achievements button under your runs and on the home page opens all time.',
           'Trainer card with score and rank, almost there / rarest / latest, Rivals (who holds each trainer class title), and the full list with filters.',
@@ -241,7 +271,7 @@ const RELEASES = [
     sections: [
       {
         title: 'New structure',
-        image: ['dashboard-home.png', 'My runs: the run you are playing, then every run with its team and a dot per area.'],
+        image: ['dashboard-home.png', 'My runs: the run you are playing, then every run with its team and a dot per area.', 1068, 457],
         points: [
           'Menu: Home, My runs, Pokédex, Release notes, Test. The Test tab stays as the playground for new ideas; what worked there is now the real site.',
           'My runs: the run you are playing, the New run button and cards for every run.',
@@ -252,7 +282,7 @@ const RELEASES = [
       },
       {
         title: 'Team planner',
-        image: ['team-planner.png', 'Both players’ six side by side, with the suggestions and checks on the right.'],
+        image: ['team-planner.png', 'Both players’ six side by side, with the suggestions and checks on the right.', 1068, 1236],
         points: [
           'The main piece of a run: both sixes side by side, linked pairs, big sprites with BST, Speed and the held item’s icon.',
           'Pin pairs to keep them, Swap a pair, × takes one off and the rest move up.',
@@ -265,7 +295,7 @@ const RELEASES = [
       },
       {
         title: 'Pokémon card',
-        image: ['pokemon-card.png', 'A Pokémon as it is now in the run.'],
+        image: ['pokemon-card.png', 'A Pokémon as it is now in the run.', 729, 822],
         points: [
           'Animated sprite, nickname, species, types and a Pokédex button that opens the Pokédex on top of the run.',
           'Nature and ability side by side. The nature marks its stats: +Atk in red, −Def in blue.',
@@ -279,7 +309,7 @@ const RELEASES = [
       },
       {
         title: 'Run log',
-        image: ['run-log-next-area.png', 'Only the next area is open, with everything that can appear there.'],
+        image: ['run-log-next-area.png', 'Only the next area is open, with everything that can appear there.', 1019, 419],
         points: [
           'Every area folded to one line; only the next area to catch is open. Click any line to open it.',
           'The open area shows what can appear there (levels, odds, dupe warnings). Tap a player’s name to fill in their catch.',
@@ -289,7 +319,7 @@ const RELEASES = [
       },
       {
         title: 'PC box',
-        image: ['pc-box.png', 'Every caught pair; click one for both partners’ cards.'],
+        image: ['pc-box.png', 'Every caught pair; click one for both partners’ cards.', 1068, 1380],
         points: [
           'Every caught pair as linked sprites, coloured by status (team, PC, dead, failed), with filters.',
           'Click a Pokémon to see both partners’ cards side by side.',
@@ -346,14 +376,14 @@ export default function ReleaseNotes() {
           </div>
 
           {r.sections.map((s) => (
-            <section key={s.title} className={s.image ? 'release-section with-image' : 'release-section'}>
+            <section key={s.title} className={s.image && !s.wide ? 'release-section with-image' : 'release-section'}>
               <div>
                 <h3>{s.title}</h3>
                 <ul>{s.points.map((p) => <li key={p}>{p}</li>)}</ul>
               </div>
               {s.image && (
                 <figure>
-                  <img src={`/release-notes/${s.image[0]}`} alt={s.image[1]} loading="lazy" />
+                  <img src={`/release-notes/${s.image[0]}`} alt={s.image[1]} width={s.image[2]} height={s.image[3]} loading="lazy" />
                   <figcaption className="status small-print">{s.image[1]}</figcaption>
                 </figure>
               )}
