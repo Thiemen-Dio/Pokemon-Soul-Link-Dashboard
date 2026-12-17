@@ -120,7 +120,7 @@ h3 { letter-spacing: -0.015em; }
 .toolbar input { flex: 1 1 12rem; }
 
 /* Fields: inputs and dropdowns share height, radius and focus */
-:is(.toolbar input, .toolbar select, .status-select, .run-status select, .section-head select, .slot input, .mon-card input) {
+:is(.toolbar input, .toolbar select, .status-select, .run-status select, .catch-level select, .section-head select, .slot input, .mon-card input) {
   height: var(--control-h);
   padding: 0 0.75rem;
   border: 1px solid var(--border);
@@ -499,6 +499,7 @@ h5 { margin: 0.9rem 0 0.3rem; font-size: 0.9rem; }
 .run-chip { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; }
 .run-state { font-size: 0.7rem; font-weight: 600; padding: 0.05rem 0.45rem; border-radius: 6px; background: var(--bg); color: var(--muted); }
 .run-state.active { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
+.run-state.paused { background: #d9a40030; color: #a87400; }
 .run-state.won { background: #3fa12930; color: #2f8a1d; }
 
 .run-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; }

@@ -152,7 +152,7 @@ export default function PcBox({ run, rows, rosterById, names, chart, onSave, enc
       {sel && (
         <div className="pair-cards">
           {[me, partner].map((p) => (
-            <MonCard key={p} run={run} chart={chart} row={sel} player={p} names={names} rosterById={rosterById} onSave={onSave} picked={p === me} settings={settings} logs={logs} />
+            <MonCard key={p} run={run} chart={chart} row={sel} player={p} names={names} rosterById={rosterById} families={families} onSave={onSave} picked={p === me} settings={settings} logs={logs} />
           ))}
         </div>
       )}

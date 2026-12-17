@@ -8,7 +8,8 @@ import TypeBadge from './TypeBadge.jsx'
 import PokemonDetail from '../pokedex/PokemonDetail.jsx'
 import CategoryIcon from './CategoryIcon.jsx'
 import DeathDialog from '../../../components/DeathDialog.jsx'
-import { gameStats, getHoldItems, getMonStats, getNextEvolutions, logMon, nickname, runSettings, sameName } from './data.js'
+import { CatchLevel } from './CaughtMoves.jsx'
+import { caughtAs, caughtMoves, gameStats, getHoldItems, getMonStats, getNextEvolutions, logLearnset, logMon, moveIndex, movesAtLevel, nickname, runSettings, sameName } from './data.js'
 import { HELD_ITEMS, NATURES, STAT_KEYS, itemLabel, itemSprite, withBuild } from './items.js'
 
 const STAT_LABELS = { hp: 'HP', attack: 'Atk', defense: 'Def', 'special-attack': 'SpA', 'special-defense': 'SpD', speed: 'Spe' }
@@ -17,11 +18,11 @@ const animatedUrl = (id) => spriteUrl(id).replace(/\/(\d+)\.png$/, '/other/showd
 const MOVE_TABS = [['level', 'Level-up'], ['machine', 'TM & tutor'], ['other', 'All other moves']]
 
 /**
- * Moves this Pokémon can have: { level: [{ move, level }], machine: [move], other: [move], starting, byId }.
- * Learnsets come from the game (or, when the Pokémon follow another generation, that generation's latest game);
+ * Moves this Pokémon can have: { level: [{ move, level }], machine: [move], other: [move], byId, index (see moveIndex) }.
+ * fromLog = its level-up moves in the player's log ([[level, name]]). Else they come from the game (or, when the Pokémon follow another generation, that generation's latest game);
  * power and type follow the run's move generation. Each list leaves out the moves of the lists before it.
  */
-function useMoveOptions(run, id, monGen, movesGen) {
+function useMoveOptions(run, id, monGen, movesGen, fromLog) {
   const [state, setState] = useState(null)
   useEffect(() => {
     let live = true
@@ -31,19 +32,18 @@ function useMoveOptions(run, id, monGen, movesGen) {
       const [all, learnset] = await Promise.all([getMovesInGeneration(movesGen), getLearnset(id, game?.id ?? null)])
       const moves = all.filter((m) => m.generation <= run.generation)
       const byId = Object.fromEntries(moves.map((m) => [m.id, m]))
-      const level = Object.entries(learnset).flatMap(([moveId, ways]) => ways.filter((w) => w.method === 'level-up' && byId[moveId]).map((w) => ({ move: byId[moveId], level: w.level })))
+      const index = moveIndex(moves)
+      const level = fromLog ? fromLog.flatMap(([at, name]) => (index[name] ? [{ move: index[name], level: at }] : [])) : Object.entries(learnset).flatMap(([moveId, ways]) => ways.filter((w) => w.method === 'level-up' && byId[moveId]).map((w) => ({ move: byId[moveId], level: w.level })))
         .sort((a, b) => a.level - b.level || a.move.name.localeCompare(b.move.name))
       const seen = new Set(level.map((l) => l.move.id))
       const machine = Object.entries(learnset).filter(([moveId, ways]) => !seen.has(Number(moveId)) && byId[moveId] && ways.some((w) => w.method !== 'level-up'))
         .map(([moveId]) => byId[moveId]).sort((a, b) => a.name.localeCompare(b.name))
       machine.forEach((m) => seen.add(m.id))
       const other = moves.filter((m) => !seen.has(m.id)).sort((a, b) => a.name.localeCompare(b.name))
-      // Moves it knows at level 1 in this game (the last four, like the game keeps).
-      const starting = level.filter((l) => l.level === 1).map((l) => l.move).slice(-4).map(toSaved)
-      if (live) setState({ level, machine, other, starting, byId })
-    })().catch(() => live && setState({ level: [], machine: [], other: [], starting: [], byId: {} }))
+      if (live) setState({ level, machine, other, byId, index })
+    })().catch(() => live && setState({ level: [], machine: [], other: [], byId: {}, index: {} }))
     return () => { live = false }
-  }, [run.base_game, run.generation, id, monGen, movesGen])
+  }, [run.base_game, run.generation, id, monGen, movesGen, fromLog])
   return state
 }
 
@@ -102,7 +102,7 @@ function useAbilityOptions(id, gen, fromLog) {
   return list
 }
 
-export default function MonCard({ run, row, player, names, rosterById, chart, onSave, picked, logs, settings = runSettings(run) }) {
+export default function MonCard({ run, row, player, names, rosterById, families, chart, onSave, picked, logs, settings = runSettings(run) }) {
   // gen = the game (items, natures); monGen = what the Pokémon follow (typing, abilities, learnsets).
   const gen = run.generation
   const { monGen, movesGen } = settings
@@ -128,18 +128,32 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
   const stats = gameStats(normal, log, entry)
   const changed = run.rules?.randomizer
   const needsLog = !own && changed && (changed.stats !== 'Unchanged' || changed.abilities !== 'Unchanged')
-  const [evos, setEvos] = useState([])
+  // Its next stages, and the ones before it (to undo an evolution).
+  const [evos, setEvos] = useState({ next: [], before: [] })
   const dex = entry?.dex
+  const line = dex && families[dex] ? [...new Set(Object.values(rosterById).filter((e) => families[e.dex] === families[dex]).map((e) => e.dex))].join(',') : String(dex ?? '')
   useEffect(() => {
     if (!dex) return
-    getNextEvolutions([dex]).then((e) => setEvos((e[dex] ?? []).filter((x) => x.generation <= gen))).catch(() => setEvos([]))
-  }, [dex, gen])
-  const moveOptions = useMoveOptions(run, id, monGen, movesGen)
+    let live = true
+    const all = line.split(',').map(Number)
+    getNextEvolutions(all).then((e) => {
+      const before = []
+      for (let d = dex; (d = all.find((x) => e[x]?.some((to) => to.id === d)));) before.push(d)
+      if (live) setEvos({ next: (e[dex] ?? []).filter((x) => x.generation <= gen), before: before.filter((x) => rosterById[x]?.generation <= gen) })
+    }).catch(() => live && setEvos({ next: [], before: [] }))
+    return () => { live = false }
+  }, [dex, line, gen, rosterById])
+  const learnset = logLearnset(log, entry)
+  const needsMoves = !learnset && changed && changed.movesets !== 'Unchanged'
+  const moveOptions = useMoveOptions(run, id, monGen, movesGen, learnset)
   const abilities = useAbilityOptions(id, monGen, own?.abilities)
-  // Until moves are set, it starts with its level 1 moves.
-  const starting = build.moves === undefined && moveOptions?.starting?.length > 0
+  // Until moves are set by hand, it knows what it knew at the level it was caught at (level 1 while that's not known).
+  const caught = caughtAs(row.area, entry, log, rosterById, families)
+  const atCatch = !moveOptions || needsMoves ? []
+    : learnset ? caughtMoves(build, caught, log, moveOptions.index)
+    : movesAtLevel(moveOptions.level.map((l) => [l.level, l.move]), build.level ?? 1)
   // Saved moves show with this run's move generation (power, type, category).
-  const moves = (build.moves ?? moveOptions?.starting ?? []).map((m) => (moveOptions?.byId[m.id] ? toSaved(moveOptions.byId[m.id]) : m))
+  const moves = (build.moves ?? atCatch).map((m) => (moveOptions?.byId[m.id] ? toSaved(moveOptions.byId[m.id]) : m))
 
   const [movesOpen, setMovesOpen] = useState(false) // the move picker under the four blocks
   const [moveTab, setMoveTab] = useState('level')
@@ -171,6 +185,11 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
 
   if (!id) return <div className="mon-card"><span className="mon-owner">{names[player]}</span><p className="status">Not caught yet.</p></div>
 
+  // Becoming another stage keeps the moves. A gift isn't in the log's routes, so what it knew is saved first.
+  const become = (to) => {
+    setConfirmEvo(null)
+    onSave(row, { [`${player}_pokemon_id`]: to, ...(!build.moves && build.level && caught.levels.length === 0 && { [`${player}_build`]: { ...build, moves: moves.map(toSaved) } }) })
+  }
   const saveBuild = (changes) => onSave(row, { [`${player}_build`]: { ...build, ...changes } })
   function addMove(m) {
     if (moves.some((x) => x.id === m.id)) return
@@ -259,18 +278,31 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
       )}
       </div>
 
-      {evos.length > 0 && (
+      {evos.next.length + evos.before.length > 0 && (
         <div className="evolve-row">
-          {evos.map((e) => (
+          {evos.next.map((e) => (
             confirmEvo === e.id ? (
               <span key={e.id} className="evolve-confirm">
                 Evolve into {displayName(e.name)} in the run?
-                <button type="button" className="primary-button" onClick={() => { setConfirmEvo(null); onSave(row, { [`${player}_pokemon_id`]: e.id }) }}>Evolve</button>
+                <button type="button" className="primary-button" onClick={() => become(e.id)}>Evolve</button>
                 <button type="button" className="chip-button" onClick={() => setConfirmEvo(null)}>Cancel</button>
               </span>
             ) : (
               <button key={e.id} type="button" className="chip-button" onClick={() => setConfirmEvo(e.id)} title={`Evolves: ${e.how}`}>
                 <img className="pixel" src={spriteUrl(e.id)} alt="" width="32" height="32" /> Evolve into {displayName(e.name)} <em className="small-print">{e.how}</em>
+              </button>
+            )
+          ))}
+          {evos.before.map((b) => (
+            confirmEvo === b ? (
+              <span key={b} className="evolve-confirm">
+                Back to {rosterById[b].label} in the run?
+                <button type="button" className="primary-button" onClick={() => become(b)}>Devolve</button>
+                <button type="button" className="chip-button" onClick={() => setConfirmEvo(null)}>Cancel</button>
+              </span>
+            ) : (
+              <button key={b} type="button" className="chip-button" onClick={() => setConfirmEvo(b)} title="Evolved too soon, or by accident? Go back a stage.">
+                <img className="pixel" src={spriteUrl(b)} alt="" width="32" height="32" /> Devolve into {rosterById[b].label}
               </button>
             )
           ))}
@@ -295,7 +327,9 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
       ) : <p className="status small-print">Loading stats…</p>}
 
       <div className="build-part" ref={moveRef}>
-        <span className="mini-label">Moves{starting && ' · starting moves (level 1), change them freely'}</span>
+        <span className="mini-label">Moves{learnset && ' · from the log'}</span>
+        {!build.moves && !needsMoves && <CatchLevel area={row.area} entry={entry} caught={caught} value={build.level} onPick={(level) => saveBuild({ level })} />}
+        {needsMoves && <p className="rule-warning">This run has random moves. Upload {names[player]}’s randomizer log in ⚙ Settings{log && ' again'} to see them.</p>}
         <div className="move-blocks">
           {[0, 1, 2, 3].map((i) => {
             const m = moves[i]
@@ -352,7 +386,7 @@ export default function MonCard({ run, row, player, names, rosterById, chart, on
                 })}
               </ul>
             )}
-            <p className="status small-print">Learnsets from Gen {monGen}, move power and type from Gen {movesGen} (see ⚙ Settings). Each list skips moves already in the lists before it.</p>
+            <p className="status small-print">{learnset ? `Level-up moves from ${names[player]}’s log, the rest` : 'Learnsets'} from Gen {monGen}, move power and type from Gen {movesGen} (see ⚙ Settings). Each list skips moves already in the lists before it.</p>
           </div>
         )}
       </div>

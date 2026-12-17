@@ -1,6 +1,6 @@
 // The run log: every area of a run as a linked pair, with the Soul Link rules. Used by the dashboard's run page.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { formatDexNumber, spriteUrl } from '../../../api/pokeapi.js'
+import { displayName, formatDexNumber, spriteUrl, TYPE_COLORS } from '../../../api/pokeapi.js'
 import { rosterTypesInGeneration } from '../../../api/pokeapiGraphql.js'
 import { deleteEncounter, moveEncounter, saveEncounter, updateRun } from '../../../api/soullink.js'
 import { gameLabel } from '../../../api/games.js'
@@ -18,7 +18,8 @@ import {
   teamClash,
   typeConflicts,
 } from '../../../soullink/rules.js'
-import { logEncounters, nickname } from './data.js'
+import { CatchLevel, useRunMoves } from './CaughtMoves.jsx'
+import { caughtAs, caughtMoves, logEncounters, logLearnset, nickname } from './data.js'
 
 const OTHER = 'Other…'
 
@@ -66,7 +67,7 @@ function MonPicker({ label, placeholder, value, choices, withOther, onFocus, onT
     </div>
   )
 }
-const RUN_STATUS = { active: 'In progress', won: 'Beaten', lost: 'Lost' }
+export const RUN_STATUS = { active: 'In progress', paused: 'On pause', won: 'Beaten', lost: 'Lost' }
 
 /** "Skip route" on the open area; says so when what you caught shares a primary type with the team. */
 function SkipRoute({ row, encounters, rosterById, gen, onSkip }) {
@@ -108,10 +109,17 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
   const rosterById = useMemo(() => Object.fromEntries((roster ?? []).map((e) => [e.id, e])), [roster])
   const conflicts = useMemo(() => typeConflicts(encounters, rosterById, gen), [encounters, rosterById, gen])
   const rows = useMemo(() => areaRows(run.base_game, encounters, logAreas), [run.base_game, encounters, logAreas])
+  const moveList = useRunMoves(settings?.movesGen ?? run.generation)
 
   async function save(row, changes) {
-    const merged = { ...row, ...changes }
     const next = { ...changes }
+    // Another Pokémon on this spot: the level and moves of the one before it don't count anymore.
+    for (const p of PLAYERS) {
+      const [was, now] = [row, changes].map((x) => rosterById[x[`${p}_pokemon_id`]]?.dex)
+      const build = row[`${p}_build`]
+      if (now && build && (!was || (families[now] ?? now) !== (families[was] ?? was))) next[`${p}_build`] = { ...build, level: undefined, moves: undefined }
+    }
+    const merged = { ...row, ...next }
     if (!('status' in changes)) {
       const status = statusAfterCatch(encounters, merged)
       if (status !== row.status || !row.id) next.status = status
@@ -202,6 +210,8 @@ export function Run({ run, encounters, setEncounters, roster, families, onError,
       names={names}
       gen={gen}
       options={options}
+      logs={logs}
+      moveList={moveList}
       possible={Object.fromEntries(PLAYERS.map((p) => [p, logs?.[p] ? logEncounters(row.area, logs[p].sets, options) : []]))}
       rosterById={rosterById}
       families={families}
@@ -404,7 +414,7 @@ function PairName({ row, names, onSave, canEdit }) {
 }
 
 /** One area = one linked pair: both players' catches and their shared status. */
-function AreaRow({ row, names, gen, options, possible, rosterById, families, encounters, clash, onSave, onRemove, canEdit = () => true, onEnter }) {
+function AreaRow({ row, names, gen, options, possible, logs, moveList, rosterById, families, encounters, clash, onSave, onRemove, canEdit = () => true, onEnter }) {
   const status = STATUSES.find((s) => s.id === row.status)
   const [dying, setDying] = useState(false)
   return (
@@ -435,6 +445,8 @@ function AreaRow({ row, names, gen, options, possible, rosterById, families, enc
           gen={gen}
           options={options}
           possible={possible[p]}
+          log={logs?.[p]}
+          moveList={moveList}
           rosterById={rosterById}
           families={families}
           encounters={encounters}
@@ -464,7 +476,7 @@ function AreaRow({ row, names, gen, options, possible, rosterById, families, enc
 }
 
 /** One player's catch in an area: a Pokémon, typed with suggestions. */
-function Slot({ player, names, row, gen, options, possible = [], rosterById, families, encounters, onSave, editable = true, onEnter }) {
+function Slot({ player, names, row, gen, options, possible = [], log, moveList, rosterById, families, encounters, onSave, editable = true, onEnter }) {
   const name = names[player]
   const idKey = `${player}_pokemon_id`
   const id = row[idKey]
@@ -507,6 +519,13 @@ function Slot({ player, names, row, gen, options, possible = [], rosterById, fam
 
   const dupes = id ? findDupes(encounters, id, rosterById, families, { area: row.area, player }) : []
   const types = entry ? rosterTypesInGeneration(entry, gen) : []
+  // What it knew when it was caught: from this player's log, at its level.
+  const build = row[`${player}_build`]
+  const caught = caughtAs(row.area, entry, log, rosterById, families)
+  const moves = entry ? caughtMoves(build, caught, log, moveList) : []
+  const moveChips = moves.length > 0 && (
+    <span className="caught-moves">{moves.map((m) => <span key={m.id} style={{ '--type-color': TYPE_COLORS[m.type] }} title={`${displayName(m.type)} · ${m.power ? `${m.power} power` : 'status'}`}>{displayName(m.name)}</span>)}</span>
+  )
 
   // The partner's catch, when you only fill in your own: shown, not editable.
   if (!editable) return (
@@ -518,6 +537,7 @@ function Slot({ player, names, row, gen, options, possible = [], rosterById, fam
         </div>
       </div>
       {entry && <span className="types">{types.map((t) => <TypeLink key={t} type={t} small />)}</span>}
+      {moveChips}
     </div>
   )
 
@@ -554,6 +574,8 @@ function Slot({ player, names, row, gen, options, possible = [], rosterById, fam
           {types.map((t) => <TypeLink key={t} type={t} small />)}
         </span>
       )}
+      {logLearnset(log, entry) && !build?.moves && <CatchLevel area={row.area} entry={entry} caught={caught} value={build?.level} onPick={(level) => onSave(row, { [`${player}_build`]: { ...build, level } })} />}
+      {moveChips}
       {problem && <span className="slot-warning">{problem}</span>}
       {dupes.length > 0 && (
         <span className="slot-warning">

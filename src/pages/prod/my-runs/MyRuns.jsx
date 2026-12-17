@@ -6,9 +6,9 @@ import { getEvolutionFamilies, getGames, getLearnset, getMoves, getTypeRoster, r
 import { findRun, getDeaths, getEncounters, getRandomizerLogs, getRuns, saveEncounter, saveRandomizerLog, subscribeToLogs, subscribeToRun, versionsOf } from '../../../api/soullink.js'
 import { gameLabel } from '../../../api/games.js'
 import TypeBadge from './TypeBadge.jsx'
-import { Run } from './RunLog.jsx'
+import { Run, RUN_STATUS } from './RunLog.jsx'
 import { PLAYERS, TEAM_SIZE, areaRows, isOpen, primaryType, teamClash } from '../../../soullink/rules.js'
-import { getMonStats, GIFTS, LEVEL_CAPS, catches, getAreaEncounters, getNextEvolutions, locationSlug, logAreas, logEncounters, logEvolution, nickname, readMe, runSettings, teamPrimaryTypes, timeAgo, versionOf, writeMe } from './data.js'
+import { getMonStats, GIFTS, LEVEL_CAPS, catches, getAreaEncounters, getNextEvolutions, locationSlug, logAreas, logEncounters, logEvolution, logLearnset, moveIndex, nickname, readMe, runSettings, teamPrimaryTypes, timeAgo, versionOf, writeMe } from './data.js'
 import { FaultPick, FaultScore, SabotageTag } from '../../../components/Fault.jsx'
 import RunSettings from './RunSettings.jsx'
 import NewVersion from './NewVersion.jsx'
@@ -19,7 +19,6 @@ import TeamPlanner from './TeamPlanner.jsx'
 import MonCard from './MonCard.jsx'
 import './my-runs.css'
 
-const RUN_STATE = { active: 'In progress', won: 'Beaten', lost: 'Lost' }
 const runLink = (r) => `/my-runs/${r.id}`
 
 /** Pokémon data every page needs: roster (names, Gen types) and evolution families. */
@@ -52,6 +51,9 @@ function useAllRuns(everyone = false) {
   return state
 }
 
+/** When a run last changed: the run itself or one of its routes. */
+const lastChange = (run, encounters) => [run.updated_at, ...encounters.map((e) => e.updated_at)].filter(Boolean).sort().at(-1) ?? ''
+
 // ================= My runs =================
 
 export default function MyRuns() {
@@ -59,9 +61,9 @@ export default function MyRuns() {
   const { runs, byRun, others, error } = useAllRuns(everyone)
   if (error) return <p className="status error">{error}</p>
   if (!runs || !byRun) return <p className="status">Loading runs…</p>
-  const own = runs.filter((r) => r.mine)
-  const active = own.find((r) => r.status === 'active') ?? own.at(-1)
-  const activeIndex = runs.indexOf(active)
+  // On top: the run in progress you two changed last, else the last one you finished or paused.
+  const [latest] = runs.map((run, i) => ({ run, encounters: byRun[i], last: lastChange(run, byRun[i]) }))
+    .filter((x) => x.run.mine && x.run.newest).sort((a, b) => (b.run.status === 'active') - (a.run.status === 'active') || b.last.localeCompare(a.last))
 
   return (
     <section className="dash-page">
@@ -75,7 +77,7 @@ export default function MyRuns() {
         )}
         <NewRunButton />
       </div>
-      {active && <HomeHero run={active} encounters={byRun[activeIndex]} />}
+      {latest && <HomeHero run={latest.run} encounters={latest.encounters} />}
 
       <h3 className="category-title">{everyone ? 'Everyone’s runs' : 'Your runs'}</h3>
       {runs.length === 0 && <p className="status">No runs yet. Start one with “New run”, or open the invite link your partner sent you.</p>}
@@ -86,7 +88,7 @@ export default function MyRuns() {
           return (
             <li key={r.id}>
               <Link to={runLink(r)} className="run-card">
-                <span className={`run-state ${r.status}`}>{RUN_STATE[r.status]}</span>
+                <span className={`run-state ${r.status}`}>{RUN_STATUS[r.status]}</span>
                 <strong>{r.title}</strong>
                 <span className="status small-print">{gameLabel(r.base_game)}{r.randomized ? ' · Randomized' : ''} · {r.player1_name} & {r.player2_name}</span>
                 <span className="run-card-team">
@@ -119,8 +121,7 @@ export function CurrentRuns() {
   const [at, setAt] = useState(0)
   if (error) return <p className="status error">{error}</p>
   if (!runs || !byRun) return <p className="status">Loading runs…</p>
-  const lastUpdate = (r, i) => [r.updated_at ?? r.created_at, ...byRun[i].map((e) => e.updated_at)].filter(Boolean).sort().at(-1) ?? ''
-  const live = runs.map((r, i) => ({ run: r, encounters: byRun[i], last: lastUpdate(r, i) }))
+  const live = runs.map((r, i) => ({ run: r, encounters: byRun[i], last: lastChange(r, byRun[i]) }))
     .filter((x) => x.run.status === 'active')
     .sort((a, b) => b.last.localeCompare(a.last))
   if (live.length === 0) return <p className="status">No run in progress. Start one under <Link to="/my-runs">My runs</Link>.</p>
@@ -217,7 +218,7 @@ function HomeHero({ run, encounters }) {
   return (
     <Link to={runLink(run)} className="home-hero">
       <div>
-        <span className="status small-print">{run.status === 'active' ? 'Playing now' : RUN_STATE[run.status]} · {gameLabel(run.base_game)}</span>
+        <span className="status small-print">{run.status === 'active' ? 'Playing now' : RUN_STATUS[run.status]} · {gameLabel(run.base_game)}</span>
         <strong className="hero-name">{run.title}</strong>
         <div className="hero-progress" style={{ '--p': rows.length ? used / rows.length : 0 }} title={`${used} of ${rows.length} areas`} />
         <span className="status small-print">{used} of {rows.length} areas · next: {next?.area ?? 'none left'}{boss ? ` · next boss ${boss[0]} (cap ${boss[2]})` : ''}</span>
@@ -282,7 +283,7 @@ export function RunPage() {
       {versions.length > 1 && (
         <div className="toolbar">
           <div className="tabs" role="group" aria-label="Versions of this run">
-            {versions.map((v) => <button key={v.id} type="button" aria-pressed={v.id === run.id} onClick={() => navigate(runLink(v))}>v{v.version}{v.status !== 'active' && <span className="tab-count">{RUN_STATE[v.status]}</span>}</button>)}
+            {versions.map((v) => <button key={v.id} type="button" aria-pressed={v.id === run.id} onClick={() => navigate(runLink(v))}>v{v.version}{v.status !== 'active' && <span className="tab-count">{RUN_STATUS[v.status]}</span>}</button>)}
           </div>
           {!run.newest && <span className="status small-print">You’re looking at an older version. <Link to={runLink(versions.at(-1))}>Go to v{versions.at(-1).version}</Link></span>}
         </div>
@@ -1127,7 +1128,7 @@ function History({ runs, byRun, rosterById, families }) {
 
 // ---- Boss prep ----
 
-function BossPrep({ run, team, rosterById, names, chart, settings }) {
+function BossPrep({ run, team, rosterById, names, chart, logs }) {
   const caps = LEVEL_CAPS[run.base_game]
   const [bossIndex, setBossIndex] = useState(0)
   const [data, setData] = useState(null) // { moves: {id: move}, learnsets: {monId: {moveId: ways}} }
@@ -1140,8 +1141,8 @@ function BossPrep({ run, team, rosterById, names, chart, settings }) {
     ;(async () => {
       const game = (await getGames()).find((g) => g.name === run.base_game)
       const [moves, ...sets] = await Promise.all([getMoves(), ...ids.split(',').map((id) => getLearnset(Number(id), game?.id ?? null))])
-      if (live) setData({ moves: Object.fromEntries(moves.map((m) => [m.id, m])), learnsets: Object.fromEntries(ids.split(',').map((id, i) => [id, sets[i]])) })
-    })().catch(() => live && setData({ moves: {}, learnsets: {} }))
+      if (live) setData({ moves: Object.fromEntries(moves.map((m) => [m.id, m])), byName: moveIndex(moves), learnsets: Object.fromEntries(ids.split(',').map((id, i) => [id, sets[i]])) })
+    })().catch(() => live && setData({ moves: {}, byName: {}, learnsets: {} }))
     return () => { live = false }
   }, [caps, ids, run.base_game])
 
@@ -1159,11 +1160,12 @@ function BossPrep({ run, team, rosterById, names, chart, settings }) {
         <ul className="evo-watch">
           {mons.map((m) => {
             // Level-up moves learned by the cap that hit the boss's main type super-effectively.
-            const good = Object.entries(data.learnsets[m.entry.id] ?? {}).flatMap(([moveId, ways]) => {
-              const move = data.moves[moveId]
-              const lv = ways.find((w) => w.method === 'level-up' && w.level !== null && w.level <= cap)
-              return move && lv && move.power && chart[move.type]?.[bossType] === 2 ? [{ ...move, level: lv.level }] : []
-            }).sort((a, b) => b.power - a.power).slice(0, 3)
+            // From its player's log when that has its moves, else from the normal game.
+            const learns = logLearnset(logs?.[m.p], m.entry)?.map(([level, name]) => [data.byName[name], level])
+              ?? Object.entries(data.learnsets[m.entry.id] ?? {}).map(([moveId, ways]) => [data.moves[moveId], ways.find((w) => w.method === 'level-up')?.level ?? null])
+            const good = learns.flatMap(([move, level]) => (
+              move?.power && level !== null && level <= cap && chart[move.type]?.[bossType] === 2 ? [{ ...move, level }] : []
+            )).sort((a, b) => b.power - a.power).slice(0, 3)
             return (
               <li key={`${m.area}-${m.p}`}>
                 <Mon id={m.entry.id} size={40} />

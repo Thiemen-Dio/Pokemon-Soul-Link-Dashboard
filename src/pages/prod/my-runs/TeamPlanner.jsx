@@ -5,7 +5,8 @@ import { spriteUrl } from '../../../api/pokeapi.js'
 import { rosterTypesInGeneration } from '../../../api/pokeapiGraphql.js'
 import TypeBadge from './TypeBadge.jsx'
 import { PLAYERS, primaryType } from '../../../soullink/rules.js'
-import { catches, gameStats, getMonStats, nickname } from './data.js'
+import { catches, caughtAs, caughtMoves, gameStats, getMonStats, nickname } from './data.js'
+import { useRunMoves } from './CaughtMoves.jsx'
 import { STRATEGIES, TEAM_SLOTS, bestOverall, seededRandom, fits, isValid, randomTeam, scoreTeam, suggestItems, topTeams } from './planner.js'
 import MonCard, { useClickOutside } from './MonCard.jsx'
 import { itemLabel, itemSprite } from './items.js'
@@ -20,6 +21,7 @@ export default function TeamPlanner({ run, gen, names, rows, encounters, rosterB
     getMonStats(idKey ? idKey.split(',').map(Number) : []).then(setStats).catch(() => setStats({}))
   }, [idKey])
 
+  const moveList = useRunMoves(settings.movesGen)
   const pool = useMemo(() => alive.map((r) => ({
     area: r.area,
     row: r,
@@ -29,9 +31,9 @@ export default function TeamPlanner({ run, gen, names, rows, encounters, rosterB
       const id = r[`${p}_pokemon_id`]
       const entry = rosterById[id]
       const own = gameStats(stats[id], logs?.[p], entry)
-      return { id, player: p, nickname: nickname(r, p), label: entry?.label ?? `#${id}`, types: entry ? rosterTypesInGeneration(entry, gen) : [], stats: own, bst: own?.bst, ...pickBuild(r[`${p}_build`]) }
+      return { id, player: p, nickname: nickname(r, p), label: entry?.label ?? `#${id}`, types: entry ? rosterTypesInGeneration(entry, gen) : [], stats: own, bst: own?.bst, ...pickBuild(r[`${p}_build`]), moves: caughtMoves(r[`${p}_build`], caughtAs(r.area, entry, logs?.[p], rosterById, families), logs?.[p], moveList) }
     }),
-  })), [rows, rosterById, gen, stats, logs?.p1, logs?.p2]) // eslint-disable-line react-hooks/exhaustive-deps
+  })), [rows, rosterById, gen, stats, logs?.p1, logs?.p2, moveList, families]) // eslint-disable-line react-hooks/exhaustive-deps
   const byArea = Object.fromEntries(pool.map((p) => [p.area, p]))
   // Teams can be worked out with or without held items.
   const [withItems, setWithItems] = useState(true)
@@ -157,7 +159,7 @@ export default function TeamPlanner({ run, gen, names, rows, encounters, rosterB
               )}
               {pair && viewing?.area === area && (
                 <div className="planner-card">
-                  <MonCard run={run} chart={chart} row={pair.row} player={viewing.player} names={names} rosterById={rosterById} onSave={onSave} picked settings={settings} logs={logs} />
+                  <MonCard run={run} chart={chart} row={pair.row} player={viewing.player} names={names} rosterById={rosterById} families={families} onSave={onSave} picked settings={settings} logs={logs} />
                 </div>
               )}
               {picking === i && (
@@ -232,7 +234,7 @@ export default function TeamPlanner({ run, gen, names, rows, encounters, rosterB
   )
 }
 
-const pickBuild = (b) => ({ item: b?.item ?? null, itemPinned: !!b?.itemPinned, nature: b?.nature ?? null, moves: b?.moves ?? [] })
+const pickBuild = (b) => ({ item: b?.item ?? null, itemPinned: !!b?.itemPinned, nature: b?.nature ?? null })
 
 function MonTile({ mon, onClick, open }) {
   return (

@@ -71,6 +71,45 @@ assert.deepEqual(d.parseLogMons('Pokemon base stats & type: unchanged'), {})
 assert.ok(d.sameName('compound-eyes', 'compoundeyes'))
 console.log('randomized stats checks passed')
 
+// Moves from the log, at the level a Pokémon was caught at.
+const moveLog = { moves: d.parseLogMoves(`--Pokemon Movesets--
+001 Bulbasaur -> Ivysaur
+HP  80 
+Level 1 : MEGA KICK
+Level 4 : HI JUMP KICK
+Level 7 : SAND TOMB
+Level 7 : MEGA KICK
+Level 10: ICICLE SPEAR
+Level 15: TRANSFORM
+Egg Moves:
+ - METRONOME
+
+122 Mr. Mime ->  (no evolution)
+Learned upon evolution: PSYCHIC
+Level 1 : POUND
+
+--TM Moves--
+TM01 FOCUS PUNCH`), sets: d.parseRandomizerLog(`--Wild Pokemon--
+Set #1 - ROUTE 1 Grass/Cave (rate=21)
+Mr. Mime Lv5             HP 58
+Bulbasaur Lvs 2-3        HP 58
+Set #2 - ROUTE 1 Surfing (rate=2)
+Bulbasaur Lv10           HP 58
+Set #3 - ROUTE 10 Surfing (rate=2)
+Bulbasaur Lv40           HP 58`) }
+assert.deepEqual(d.logLearnset(moveLog, bulba), [[1, 'megakick'], [4, 'highjumpkick'], [7, 'sandtomb'], [7, 'megakick'], [10, 'iciclespear'], [15, 'transform']])
+assert.deepEqual(d.logLearnset(moveLog, { id: 122, name: 'mr-mime' }), [[0, 'psychic'], [1, 'pound']])
+assert.equal(d.logLearnset(monLog, bulba), null) // log from before moves were read
+assert.deepEqual(d.movesAtLevel(d.logLearnset(moveLog, bulba), 15), ['highjumpkick', 'sandtomb', 'iciclespear', 'transform'])
+assert.deepEqual(d.movesAtLevel([[0, 'psychic'], [1, 'pound']], 5), ['pound']) // a wild one never evolved
+const dexes = Object.fromEntries([['bulbasaur', 1], ['ivysaur', 2], ['mr-mime', 122]].map(([name, id]) => [id, { id, name, dex: id }]))
+const caught = (area, id) => { const c = d.caughtAs(area, dexes[id], moveLog, dexes, { 1: 1, 2: 1, 122: 57 }); return [c.entry.id, c.levels] }
+assert.deepEqual([caught('Route 1', 1), caught('Route 1', 2), caught('Route 2', 1)], [[1, [2, 3, 10]], [1, [2, 3, 10]], [1, []]]) // Ivysaur was caught as a Bulbasaur
+const index = d.moveIndex([{ id: 25, name: 'mega-kick' }, { id: 136, name: 'high-jump-kick' }])
+const known = (build) => d.caughtMoves(build, { entry: bulba, levels: [2, 3, 10] }, moveLog, index).map((m) => m.id)
+assert.deepEqual([known(undefined), known({ level: 5 }), known({ level: 5, moves: [{ id: 1 }] })], [[25], [25, 136], [1]])
+console.log('moves from the log passed')
+
 // Evolution fixes in a log, and run settings.
 const evoLog = `--Removing Impossible Evolutions--
 Kadabra         -> Alakazam        at level 37

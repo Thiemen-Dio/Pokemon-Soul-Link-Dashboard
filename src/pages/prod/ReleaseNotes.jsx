@@ -3,6 +3,28 @@ import { Link } from 'react-router-dom'
 
 const RELEASES = [
   {
+    name: 'Prod patch 8',
+    date: '17 December 2026',
+    summary: 'Every catch knows its moves: read from your randomizer log, at the level you caught it.',
+    compare: [
+      ['Moves of a new catch', 'The normal game’s level 1 moves', 'The moves from your own log, at the level it was caught at'],
+      ['The level it was caught at', 'Not kept', 'Filled in from the route. More than one level possible? Pick it from a list'],
+      ['Evolved too soon, or by accident', 'No way back', '“Devolve into …” on its card, in the PC box and the team planner'],
+      ['Playing now, on top of My runs', 'The oldest run in progress', 'The one you two changed last'],
+      ['A run you’re taking a break from', 'Stays “In progress”', 'Set it to “On pause” in the run log'],
+    ],
+    sections: [
+      {
+        title: 'Do this once',
+        points: ['Both of you: open the run, ⚙ Settings, and upload your randomizer log again. The site never saved the moves before, so a log from before this patch doesn’t have them.', 'Pokémon you already caught in that run get their moves too.'],
+      },
+      {
+        title: 'Moves from the log',
+        points: ['The list at “+ Move” shows what your Pokémon learns in your game, and at which level.', 'A level the route doesn’t have gets a note, so a typo stands out.', 'Moves you picked yourself stay as they are.', 'The team planner’s attack range and Boss prep count with these moves.'],
+      },
+    ],
+  },
+  {
     name: 'Prod patch 7',
     date: '16 December 2026',
     summary: 'Filling in a catch together: nothing jumps away anymore, one shared nickname, and a score of who gets everyone killed.',

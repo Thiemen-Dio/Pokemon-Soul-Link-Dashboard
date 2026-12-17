@@ -32,6 +32,7 @@ for (const line of mig('005_own_runs.sql').split('\n').filter((l) => /^--\s+upda
 
 await db.exec(mig('006_run_versions.sql')); await db.exec(mig('006_run_versions.sql'))
 await db.exec(mig('007_death_fault.sql')); await db.exec(mig('007_death_fault.sql'))
+await db.exec(mig('008_paused_status.sql')); await db.exec(mig('008_paused_status.sql'))
 
 const as = async (who, sql, params = []) => {
   await db.exec(`set role ${who ? 'authenticated' : 'anon'}`)
@@ -101,5 +102,9 @@ await ok('an old invite joins every version and opens the newest', async () => {
 await ok('both players can say whose fault a death was, only p1 or p2', async () => {
   for (const [who, fault] of [['ann', 'p2'], ['bob', 'p1'], ['ann', null]]) assert.equal((await as(who, `update encounters set fault=$2 where run_id=$1 and area='Route 1' returning fault`, [v2.id, fault]))[0].fault, fault)
   await assert.rejects(as('ann', `update encounters set fault='nobody' where run_id=$1`, [v2.id]))
+})
+await ok('both players can pause a run and go on again, no other status', async () => {
+  for (const [who, status] of [['bob', 'paused'], ['ann', 'active']]) assert.equal((await as(who, 'update runs set status=$2 where id=$1 returning status', [v2.id, status]))[0].status, status)
+  await assert.rejects(as('ann', `update runs set status='sleeping' where id=$1`, [v2.id]))
 })
 console.log(`${n} checks passed`)

@@ -9,6 +9,7 @@ import { findRun, getEncounters, getMyId, getRuns, getUnlocks, saveUnlocks } fro
 import { gameLabel } from '../../../api/games.js'
 import { FaultScore } from '../../../components/Fault.jsx'
 import { catches, getMonStats } from '../my-runs/data.js'
+import { RUN_STATUS } from '../my-runs/RunLog.jsx'
 import { ALL_ACHIEVEMENTS, CATEGORIES, RUN_ACHIEVEMENTS, TIERS, evaluate, keepUnlocked, rankFor, rivalry, runContext, score, withMeta } from './achievements.js'
 import './achievements.css'
 
@@ -295,7 +296,7 @@ export default function Achievements() {
 
       <TrainerCard
         title={isAll ? 'Career' : run.title}
-        subtitle={isAll ? `${runs.length} runs · ${computed.ctxs.reduce((s, c) => s + c.pairs.length, 0)} pairs · ${computed.ctxs.reduce((s, c) => s + c.dead.length, 0)} fallen` : `${gameLabel(run.base_game)} · ${ctx.pairs.length} pairs · ${ctx.dead.length} fallen · ${run.status === 'won' ? 'beaten' : run.status === 'lost' ? 'lost' : 'in progress'}`}
+        subtitle={isAll ? `${runs.length} runs · ${computed.ctxs.reduce((s, c) => s + c.pairs.length, 0)} pairs · ${computed.ctxs.reduce((s, c) => s + c.dead.length, 0)} fallen` : `${gameLabel(run.base_game)} · ${ctx.pairs.length} pairs · ${ctx.dead.length} fallen · ${RUN_STATUS[run.status].toLowerCase()}`}
         results={results}
         names={names}
       />

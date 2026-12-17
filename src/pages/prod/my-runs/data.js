@@ -242,9 +242,70 @@ export function parseLogMons(text) {
   return out
 }
 
+const logKey = (entry) => squash(entry.name.replace(/-alola$/, '-a'))
+
 /** How one Pokémon is in a player's own game: { stats, abilities } from their log, or null when it isn't in there. */
 export function logMon(log, entry) {
-  return (entry && log?.mons?.[squash(entry.name.replace(/-alola$/, '-a'))]) || null
+  return (entry && log?.mons?.[logKey(entry)]) || null
+}
+
+// Moves that were renamed after Gen 5: the log has the old name.
+const RENAMED_MOVES = { hijumpkick: 'highjumpkick', faintattack: 'feintattack', smellingsalt: 'smellingsalts' }
+
+/**
+ * The "--Pokemon Movesets--" section of a log: { bulbasaur: [[1, 'megakick'], [4, 'extremespeed']] }, in the game's own order.
+ * Level 0 = learned on evolving. Egg moves aren't read.
+ */
+export function parseLogMoves(text) {
+  const lines = text.split(/\r?\n/)
+  const at = lines.findIndex((l) => l.trim() === '--Pokemon Movesets--')
+  const out = {}
+  let learns = null
+  for (const line of at < 0 ? [] : lines.slice(at + 1)) {
+    if (/^--.*--$/.test(line.trim())) break
+    const mon = line.match(/^\d+ (.+?)\s+->/)
+    const move = line.match(/^(?:Level (\d+)\s*|Learned upon evolution): (.+)/)
+    if (mon) learns = out[squash(mon[1])] = []
+    else if (move && learns) learns.push([Number(move[1] ?? 0), RENAMED_MOVES[squash(move[2])] ?? squash(move[2])])
+  }
+  return out
+}
+
+/** What one Pokémon learns by level in a player's own game: [[level, move]], or null when their log doesn't say. */
+export const logLearnset = (log, entry) => (entry && log?.moves?.[logKey(entry)]) || null
+
+/** Moves by the name a log uses ("megakick"). */
+export const moveIndex = (moves) => Object.fromEntries(moves.map((m) => [squash(m.name), m]))
+
+/** The moves a wild Pokémon of this level knows, like the games do it: it learns everything up to its level and keeps the last four. */
+export function movesAtLevel(learnset, level) {
+  const known = []
+  for (const [at, move] of learnset) if (at > 0 && at <= level && !known.includes(move)) known.push(move)
+  return known.slice(-4)
+}
+
+/**
+ * What a Pokémon was when it was caught, and the levels it can have there in this player's log: { entry, levels: [2, 3, 5] }.
+ * Evolved since: the stage of its family that the area does have. No levels = the log doesn't have it there (a gift, a trade).
+ */
+export function caughtAs(area, entry, log, rosterById, families) {
+  const sets = entry && log ? logSetsFor(area, log.sets) : []
+  const family = families[entry?.dex]
+  for (const e of sets.length ? [entry, ...Object.values(rosterById).filter((x) => family && families[x.dex] === family)] : []) {
+    const levels = new Set()
+    for (const m of sets.flatMap((s) => s.mons)) if (logSlugs(m.name).includes(logKey(e))) for (let l = m.min; l <= m.max; l++) levels.add(l)
+    if (levels.size) return { entry: e, levels: [...levels].sort((a, b) => a - b) }
+  }
+  return { entry, levels: [] }
+}
+
+/**
+ * A caught Pokémon's moves: the saved ones, else what it knew when it was caught (caught = see caughtAs, index = see moveIndex).
+ * Until its level is picked it counts as the lowest level the area has it at.
+ */
+export function caughtMoves(build, caught, log, index) {
+  if (build?.moves) return build.moves
+  return movesAtLevel(logLearnset(log, caught.entry) ?? [], build?.level ?? caught.levels[0] ?? 0).map((m) => index[m]).filter(Boolean)
 }
 
 /** Base stats in this player's game: the log's if it has them, else the normal game's. */

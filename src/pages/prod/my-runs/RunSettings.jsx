@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { updateRun } from '../../../api/soullink.js'
 import { PLAYERS } from '../../../soullink/rules.js'
-import { logSetsFor, parseLogEvolutions, parseLogMons, parseRandomizerLog, runSettings } from './data.js'
+import { logSetsFor, parseLogEvolutions, parseLogMons, parseLogMoves, parseRandomizerLog, runSettings } from './data.js'
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX']
 const GENS = [1, 2, 3, 4, 5, 6, 7, 8, 9]
@@ -22,12 +22,12 @@ export function GenFields({ monGen, movesGen, onChange }) {
   )
 }
 
-/** Read a randomizer log file into { file, sets, evos, mons }, or throw with a readable reason. */
+/** Read a randomizer log file into { file, sets, evos, mons, moves }, or throw with a readable reason. */
 export async function readLogFile(file) {
   const text = await file.text()
   const sets = parseRandomizerLog(text)
   if (sets.length === 0) throw new Error('No “--Wild Pokemon--” section in this file. Is it a Universal Pokémon Randomizer ZX log, with wild Pokémon randomized?')
-  return { file: file.name, sets, evos: parseLogEvolutions(text), mons: parseLogMons(text) }
+  return { file: file.name, sets, evos: parseLogEvolutions(text), mons: parseLogMons(text), moves: parseLogMoves(text) }
 }
 
 export default function RunSettings({ run, rows, logs, setLog, onRunChange, onClose, me, setMe }) {
@@ -135,7 +135,7 @@ export default function RunSettings({ run, rows, logs, setLog, onRunChange, onCl
               {missing.length > 0 && ` No match (gifts, starters or different names): ${missing.join(', ')}.`}
             </p>
           )}
-          {log && !log.mons && <p className="rule-warning">This log was uploaded before the site could read base stats and abilities. Upload the same file again to see them on the Pokémon cards.</p>}
+          {log && !log.moves && <p className="rule-warning">This log was uploaded before the site could read {log.mons ? 'moves' : 'base stats, abilities and moves'}. Upload the same file again to see them.</p>}
           {partner && <p className="status small-print">{names[partner]}: {logs[partner] ? logs[partner].file : 'no log uploaded yet'}.</p>}
           <p className="status small-print">The .log from Universal Pokémon Randomizer ZX. Saved online (applies straight away): each of you sees the Pokémon of your own game, on any device.</p>
         </section>
