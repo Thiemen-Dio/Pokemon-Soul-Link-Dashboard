@@ -55,7 +55,9 @@ h3 { letter-spacing: -0.015em; }
 .site-header:has(:focus-visible) { transform: none; }
 .nav {
   display: flex;
-  gap: 0.25rem;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.25rem;
+  white-space: nowrap; /* a narrow window moves whole words to the next line */
   align-items: center;
   max-width: 1100px;
   margin: 0 auto;
@@ -67,6 +69,7 @@ h3 { letter-spacing: -0.015em; }
 /* Small Poké Ball mark */
 .brand::before {
   content: '';
+  flex: none; /* stays round in a narrow window */
   width: 1.1rem;
   height: 1.1rem;
   border-radius: 50%;
@@ -75,7 +78,7 @@ h3 { letter-spacing: -0.015em; }
 }
 .nav a {
   padding: 0.45rem 0.85rem;
-  border-radius: 999px;
+  border-radius: var(--radius);
   color: var(--muted);
   text-decoration: none;
   font-weight: 500;
@@ -84,7 +87,7 @@ h3 { letter-spacing: -0.015em; }
 .nav a:hover { color: var(--text); background: var(--track); }
 .nav a.active { color: var(--surface); background: var(--text); }
 @media (max-width: 480px) {
-  .nav { padding: 0.5rem 1rem; gap: 0; flex-wrap: wrap; row-gap: 0.2rem; }
+  .nav { padding: 0.5rem 1rem; column-gap: 0; }
   .nav a { padding: 0.4rem 0.6rem; font-size: 0.9rem; }
 }
 
@@ -701,7 +704,7 @@ h5 { margin: 0.9rem 0 0.3rem; font-size: 0.9rem; }
 .release-notes > h2 { margin: 0; }
 .release { display: grid; gap: 1.25rem; padding: 1.5rem; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
 .release-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
-.release-tag { padding: 0.3rem 0.8rem; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 700; }
+.release-tag { padding: 0.3rem 0.8rem; border-radius: var(--radius); background: var(--accent); color: #fff; font-weight: 700; }
 .release-summary { margin: 0; font-size: 1.05rem; }
 .release-compare th[scope], .release-compare tbody th { text-align: left; white-space: nowrap; }
 .release-compare td.before { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent); }

@@ -11,6 +11,7 @@ const RELEASES = [
       ['The level it was caught at', 'Not kept', 'Filled in from the route. More than one level possible? Pick it from a list'],
       ['Evolved too soon, or by accident', 'No way back', '“Devolve into …” on its card, in the PC box and the team planner'],
       ['Playing now, on top of My runs', 'The oldest run in progress', 'The one you two changed last'],
+      ['Menu in a narrow window', 'Words broke in two, the logo got squeezed', 'Whole words, a round logo, and a rounded rectangle around the open page'],
       ['A run you’re taking a break from', 'Stays “In progress”', 'Set it to “On pause” in the run log'],
     ],
     sections: [
